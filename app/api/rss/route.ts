@@ -4,6 +4,7 @@ import { Feed } from 'feed'
 import { NextResponse } from 'next/server'
 import { BASE_URL, COMPANY_LEGAL_NAME, COMPANY_NAME, CONTACT_EMAIL, FOUNDER_NAME } from '@/lib/company'
 import { MARKDOWN_COLLECTIONS, type MarkdownDirectory } from '@/lib/contentCollections'
+import { renderFeedHtml } from '@/lib/feedHtml'
 import { getAllMarkdownSlugs, getMarkdownContent } from '@/lib/markdown'
 
 const AUTHOR = {
@@ -39,13 +40,14 @@ export async function GET() {
     .sort((a, b) => new Date(b.frontmatter.date).getTime() - new Date(a.frontmatter.date).getTime())
 
   for (const item of allItems) {
+    const link = `${BASE_URL}/${item.routeSegment}/${item.slug}/`
     feed.addItem({
       author: [AUTHOR],
-      content: item.content,
+      content: await renderFeedHtml(item.content, link),
       date: new Date(item.frontmatter.date),
       description: item.frontmatter.excerpt,
-      id: `${BASE_URL}/${item.routeSegment}/${item.slug}/`,
-      link: `${BASE_URL}/${item.routeSegment}/${item.slug}/`,
+      id: link,
+      link,
       title: item.frontmatter.title,
     })
   }

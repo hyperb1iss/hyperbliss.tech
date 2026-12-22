@@ -2,6 +2,7 @@
 'use client'
 
 import React from 'react'
+import { parseImageMeta } from '@/lib/imageMeta'
 
 /**
  * Authoring model for blog images:
@@ -19,37 +20,6 @@ import React from 'react'
  * when no title is supplied. Floats must be written inline at the start of a
  * paragraph that continues with text; everything else goes on its own line.
  */
-
-type Placement = 'wide' | 'full' | 'text' | 'left' | 'right'
-
-const PLACEMENTS = new Set<Placement>(['wide', 'full', 'text', 'left', 'right'])
-
-interface ParsedImageMeta {
-  placement: Placement
-  alt: string
-  caption?: string
-}
-
-export function parseImageMeta(rawAlt: string | undefined, rawTitle: string | undefined): ParsedImageMeta {
-  const alt = rawAlt ?? ''
-  const match = alt.match(/^\s*\[([a-zA-Z]+)\]\s*([\s\S]*)$/)
-
-  let placement: Placement = 'text'
-  let cleanAlt = alt
-  if (match) {
-    const token = match[1].toLowerCase() as Placement
-    if (PLACEMENTS.has(token)) {
-      placement = token
-      cleanAlt = match[2]
-    }
-  }
-  cleanAlt = cleanAlt.trim()
-
-  const title = rawTitle?.trim()
-  const caption = title || cleanAlt || undefined
-
-  return { alt: cleanAlt, caption, placement }
-}
 
 interface MarkdownFigureProps {
   src?: string | Blob

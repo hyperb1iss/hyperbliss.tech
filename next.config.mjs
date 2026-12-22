@@ -91,6 +91,14 @@ const nextConfig = {
         permanent: true,
         source: '/blog/:date(\\d{4}\\.\\d{2}\\.\\d{1,2})_:slug([^/]+)',
       },
+      // The nav says Products and Writing while the pages live at /projects and
+      // /blog, so the names people read also work as addresses. Temporary on
+      // purpose: a cached permanent redirect would loop if the pages ever move.
+      { destination: '/projects/:slug*/', permanent: false, source: '/products/:slug*' },
+      { destination: '/blog/:slug*/', permanent: false, source: '/writing/:slug*' },
+      { destination: '/about/', permanent: false, source: '/company' },
+      // The addresses a feed reader guesses.
+      { destination: '/api/rss/', permanent: false, source: '/:feed(feed|rss|feed\\.xml|rss\\.xml)' },
     ]
   },
 

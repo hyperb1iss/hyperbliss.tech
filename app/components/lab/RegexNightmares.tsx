@@ -466,18 +466,14 @@ function EntryCard({ entry }: { entry: RegexNightmareEntry }) {
   const isDanger5 = entry.dangerLevel === 5
 
   return (
-    <motion.article
+    <article
       className={`${entryStyles} ${isDanger5 ? glitchStyles : ''}`}
       id={`entry-${entry.id}`}
-      initial={{ opacity: 0, y: 30 }}
       style={{
         ['--glitch-offset' as string]: entry.id % 5,
         borderColor: `${config.color}10`,
         boxShadow: `inset 0 0 60px ${config.glow}`,
       }}
-      transition={{ duration: 0.6, ease: [0.23, 1, 0.32, 1] }}
-      viewport={{ margin: '-80px', once: true }}
-      whileInView={{ opacity: 1, y: 0 }}
     >
       <div className={entryHeaderStyles}>
         <span className={entryNumberStyles}>{String(entry.id).padStart(2, '0')}</span>
@@ -522,15 +518,11 @@ function EntryCard({ entry }: { entry: RegexNightmareEntry }) {
       />
 
       {entry.bodyCount && (
-        <motion.div
-          className={bodyCountStyles}
-          initial={{ opacity: 0 }}
+        <div
+          className={`scroll-reveal ${bodyCountStyles}`}
           style={{
             borderColor: entry.bodyCount.emoji === '🪦' ? '#ff6363' : '#c084fc',
           }}
-          transition={{ delay: 0.2, duration: 0.5 }}
-          viewport={{ once: true }}
-          whileInView={{ opacity: 1 }}
         >
           <div
             className={bodyCountLabelStyles}
@@ -543,23 +535,17 @@ function EntryCard({ entry }: { entry: RegexNightmareEntry }) {
           <div className={bodyCountProseStyles}>
             <MarkdownRenderer content={entry.bodyCount.content} />
           </div>
-        </motion.div>
+        </div>
       )}
-    </motion.article>
+    </article>
   )
 }
 
 export default function RegexNightmares() {
-  const [mounted, setMounted] = useState(false)
   const [activeId, setActiveId] = useState<number | null>(null)
   const contentRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    setMounted(true)
-  }, [])
-
-  useEffect(() => {
-    if (!mounted) return
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -575,7 +561,7 @@ export default function RegexNightmares() {
     const sections = document.querySelectorAll('[id^="entry-"]')
     for (const s of sections) observer.observe(s)
     return () => observer.disconnect()
-  }, [mounted])
+  }, [])
 
   const scrollToEntry = useCallback((id: number) => {
     document.getElementById(`entry-${id}`)?.scrollIntoView({ behavior: 'smooth' })
@@ -586,16 +572,6 @@ export default function RegexNightmares() {
 
   const lede =
     '21 regular expressions dissected down to the molecular level. Step through each one piece by piece, test them live, and read the stories of the production outages they caused.'
-
-  if (!mounted) {
-    return (
-      <PageLayout>
-        <PageTitle lede={lede} tint="cyan">
-          Regex Nightmares
-        </PageTitle>
-      </PageLayout>
-    )
-  }
 
   return (
     <>
@@ -661,16 +637,12 @@ export default function RegexNightmares() {
 
           <div className={contentStyles} ref={contentRef}>
             {mainEntries.map((entry) => (
-              <EntryCard entry={entry} key={entry.id} />
+              <div className="scroll-reveal" key={entry.id}>
+                <EntryCard entry={entry} />
+              </div>
             ))}
 
-            <motion.div
-              className={dividerContainerStyles}
-              initial={{ opacity: 0 }}
-              transition={{ duration: 0.8 }}
-              viewport={{ once: true }}
-              whileInView={{ opacity: 1 }}
-            >
+            <div className={`scroll-reveal ${dividerContainerStyles}`}>
               <div className={dividerLineStyles} />
               <div className={dividerContentStyles}>
                 <span className={dividerEmojiStyles}>🧪</span>
@@ -680,10 +652,12 @@ export default function RegexNightmares() {
                   regex engines into territories their creators never intended.
                 </div>
               </div>
-            </motion.div>
+            </div>
 
             {appendixEntries.map((entry) => (
-              <EntryCard entry={entry} key={entry.id} />
+              <div className="scroll-reveal" key={entry.id}>
+                <EntryCard entry={entry} />
+              </div>
             ))}
           </div>
         </div>
