@@ -212,6 +212,10 @@ export interface ProjectSummary {
   /** A 16:10 product screenshot under /images, shown on flagship panels and the product page. */
   screenshot?: string | null
   screenshotAlt?: string | null
+  /** A clip under /media that takes the screenshot's place on the product's chapter, without its extension (see ProductLoop). */
+  loop?: string | null
+  /** Describes the clip's still. */
+  loopAlt?: string | null
   /** Whether the body has a heading with the `install` id the product page's call to action links to. */
   hasInstall?: boolean
   latestVersion?: string | null
@@ -264,6 +268,8 @@ export async function getAllProjects(): Promise<ProjectSummary[]> {
       github: (data.github as string) ?? null,
       hasInstall: hasInstallSection(content),
       image: (data.image as string) ?? null,
+      loop: (data.loop as string) ?? null,
+      loopAlt: (data.loopAlt as string) ?? null,
       pitch: (data.pitch as string) ?? null,
       screenshot: (data.screenshot as string) ?? null,
       screenshotAlt: (data.screenshotAlt as string) ?? null,

@@ -9,6 +9,8 @@ github: 'https://github.com/hyperb1iss/hypercolor'
 website: 'https://hypercolor.lighting'
 screenshot: '/images/products/hypercolor.webp'
 screenshotAlt: 'The Hypercolor dashboard: a Neon City scene in the live preview, favorite effects beside it, and render engine gauges below.'
+loop: '/media/hypercolor-loop'
+loopAlt: 'A wall of Hypercolor lighting effects all running at once: purple plasma, a cyan and magenta spiral, neon cables, a rainbow cat, and a synthwave sun.'
 tags: ['Rust', 'RGB', 'Servo', 'wgpu', 'TypeScript', 'Linux', 'Windows', 'macOS']
 ---
 

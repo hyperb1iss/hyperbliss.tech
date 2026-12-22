@@ -1,7 +1,7 @@
 // One product as an Emission chapter: a pool of its line's light behind it,
 // the name set huge and expanded, its one-line pitch, and the primary action
 // (the product's own site when it has one, else the Install section of its
-// page here) beside a tilted, floating screenshot of the real product. Shared
+// page here) beside a tilted, floating screenshot or clip of the real product. Shared
 // by the front page and the Products page; `flip` puts the screenshot first.
 
 import Image from 'next/image'
@@ -11,6 +11,7 @@ import { LANES, laneOf, type ProjectEntry, shownStars } from '@/lib/projectLanes
 import { css, cx } from '../../../styled-system/css'
 import { styled } from '../../../styled-system/jsx'
 import { lineLight } from './lineLight'
+import ProductLoop from './ProductLoop'
 
 const chapterStyles = css`
   position: relative;
@@ -241,18 +242,23 @@ export default function ProductChapter({
       ? { href: `${page}#install`, label: `Install ${name}`, rel: undefined }
       : { href: page, label: `Explore ${name}`, rel: undefined }
 
-  const shot = project.screenshot ? (
-    <figure className={shotStyles} data-flip={String(flip)}>
-      <Image
-        alt={project.screenshotAlt ?? `${name} screenshot`}
-        height={1000}
-        priority={priority}
-        sizes="(max-width: 1080px) 100vw, 640px"
-        src={project.screenshot}
-        width={1600}
-      />
-    </figure>
+  const picture = project.loop ? (
+    <ProductLoop alt={project.loopAlt ?? `${name} at work`} name={name} priority={priority} src={project.loop} />
+  ) : project.screenshot ? (
+    <Image
+      alt={project.screenshotAlt ?? `${name} screenshot`}
+      height={1000}
+      priority={priority}
+      sizes="(max-width: 1080px) 100vw, 640px"
+      src={project.screenshot}
+      width={1600}
+    />
   ) : null
+  const shot = picture && (
+    <figure className={shotStyles} data-flip={String(flip)}>
+      {picture}
+    </figure>
+  )
 
   return (
     <section
