@@ -370,21 +370,24 @@ const TimelineContent = styled.div`
     font-weight: var(--font-semibold);
   }
 
-  a {
-    color: var(--silk-circuit-cyan);
-    text-decoration: none;
-    border-bottom: 1px solid transparent;
-    transition: all var(--duration-fast) var(--ease-silk);
-
-    &:hover {
-      color: var(--silk-plasma-pink);
-      border-bottom-color: var(--silk-plasma-pink);
-      text-shadow: 0 0 6px rgba(255, 117, 216, 0.4);
-    }
-  }
-
   p {
     margin: 0 0 var(--space-2) 0;
+  }
+`
+
+// Links inside running text. The underline is what marks them: the lavender
+// ink is too close to the body text to carry that alone.
+const inlineLinkStyles = css`
+  color: var(--link-ink, var(--silk-circuit-cyan));
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 50%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.3em;
+  transition: color var(--duration-fast) var(--ease-silk);
+
+  &:hover {
+    color: var(--silk-plasma-pink);
+    text-decoration-color: currentColor;
   }
 `
 
@@ -398,25 +401,7 @@ const MarkdownContent: React.FC<{ content: string }> = ({ content }) => {
     <ReactMarkdown
       components={{
         a: ({ href, children }) => (
-          <a
-            href={href}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.color = 'var(--silk-plasma-pink)'
-              e.currentTarget.style.borderBottomColor = 'var(--silk-plasma-pink)'
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.color = 'var(--silk-circuit-cyan)'
-              e.currentTarget.style.borderBottomColor = 'transparent'
-            }}
-            rel="noopener noreferrer"
-            style={{
-              borderBottom: '1px solid transparent',
-              color: 'var(--silk-circuit-cyan)',
-              textDecoration: 'none',
-              transition: 'all 0.2s ease',
-            }}
-            target="_blank"
-          >
+          <a className={inlineLinkStyles} href={href} rel="noopener noreferrer" target="_blank">
             {children}
           </a>
         ),
@@ -550,22 +535,10 @@ const ResumePageContent: React.FC<{ content: string }> = ({ content }) => {
                         <React.Fragment key={idx}>
                           {tech.url ? (
                             <a
+                              className={inlineLinkStyles}
                               href={tech.url}
-                              onMouseEnter={(e) => {
-                                e.currentTarget.style.color = 'var(--silk-circuit-cyan)'
-                                e.currentTarget.style.borderBottomColor = 'var(--silk-circuit-cyan)'
-                              }}
-                              onMouseLeave={(e) => {
-                                e.currentTarget.style.color = 'var(--silk-lavender)'
-                                e.currentTarget.style.borderBottomColor = 'transparent'
-                              }}
                               rel="noopener noreferrer"
-                              style={{
-                                borderBottom: '1px solid transparent',
-                                color: 'var(--silk-lavender)',
-                                textDecoration: 'none',
-                                transition: 'all 0.2s ease',
-                              }}
+                              style={{ '--link-ink': 'var(--silk-lavender)' } as React.CSSProperties}
                               target="_blank"
                             >
                               {tech.name}
