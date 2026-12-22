@@ -4,7 +4,8 @@
 // back, so the wall can be painted on. Colors come from the console theme.
 
 import { useReducedMotion } from 'framer-motion'
-import { type CSSProperties, useEffect, useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
+import { useOnScreen } from '@/hooks/useOnScreen'
 import { css } from '../../../styled-system/css'
 
 // A 5x7 dot-matrix face. The heart stands in for "<3".
@@ -193,20 +194,6 @@ interface LedSignProps {
   lineChars?: number
   /** One line sliding through its frame instead of wrapping. */
   scroll?: boolean
-}
-
-/** Whether the element is on screen; true until the observer says otherwise. */
-function useOnScreen<T extends Element>() {
-  const ref = useRef<T>(null)
-  const [onScreen, setOnScreen] = useState(true)
-  useEffect(() => {
-    const node = ref.current
-    if (!node || typeof IntersectionObserver === 'undefined') return
-    const observer = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting))
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [])
-  return [ref, onScreen] as const
 }
 
 export default function LedSign({ text, label, cell, lineChars, scroll = false }: LedSignProps) {
