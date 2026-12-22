@@ -433,6 +433,20 @@
   }
 }
 
+/* Blocks further down a long page arrive as they scroll into view. Driven by
+   the scroll position in CSS, so the served HTML is visible as it stands and a
+   browser without view timelines simply shows the finished page. It goes on a
+   wrapper: an element that already animates cannot take a second animation. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .scroll-reveal {
+      animation: front-reveal auto var(--ease-silk) backwards;
+      animation-range: entry 0px entry 240px;
+      animation-timeline: view();
+    }
+  }
+}
+
 /* Emission motion. Referenced by the home hero and product chapters; kept here
    because Panda emits an empty @keyframes from inside a css template. The
    reduced-motion rule above collapses each to its final frame. */
