@@ -71,7 +71,7 @@ registry.register({
 registry.register({
   group: 'fun',
   name: 'matrix',
-  run: () => <MatrixRain />,
+  run: () => <MatrixRain begun={{ current: null }} />,
   summary: 'follow the white rabbit',
 })
 
@@ -114,6 +114,19 @@ registry.register({
   name: 'glow',
   run: () => <LedSign text={TAGLINE} />,
   summary: 'light the tagline',
+})
+
+registry.register({
+  aliases: ['warp'],
+  group: 'fun',
+  hidden: true,
+  name: 'hyperspace',
+  run: async (args) => {
+    const { activate } = await import('@/lib/hyperspace')
+    return text(activate(Number(args[0]) || undefined), 'system')
+  },
+  summary: 'make the jump',
+  usage: 'hyperspace [seconds]',
 })
 
 registry.register({

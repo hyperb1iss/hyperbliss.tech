@@ -10,7 +10,6 @@ import ClientComponents from './ClientComponents'
 import GlobalLayout from './GlobalLayout'
 import Header from './Header'
 import { HeaderProvider } from './HeaderContext'
-import HyperspaceLoader from './HyperspaceLoader'
 import { PageLoadProvider } from './PageLoadOrchestrator'
 import TerminalConsole from './terminal/TerminalConsole'
 
@@ -46,7 +45,6 @@ export default function TransitionShell({ manifest, broadcast, children }: Trans
         </a>
         <Header />
         <TerminalConsole broadcast={broadcast} manifest={manifest} />
-        <HyperspaceLoader />
         <GlobalLayout>{children}</GlobalLayout>
       </HeaderProvider>
     </PageLoadProvider>

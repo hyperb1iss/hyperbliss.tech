@@ -1,110 +1,159 @@
-// neofetch: the site at a glance, the way neofetch draws a machine. An LED
-// mark beside the newest release and essay, the flagship products, the
-// content counts, and the theme's colors as a row of cells.
+// neofetch: the mark beside the machine it is running on, the way neofetch
+// draws one. The top half is this browser, the bottom half is the company:
+// the newest release and essay, the flagship products, and the counts.
 
+import { COMMIT } from '@/lib/build'
+import { BASE_URL } from '@/lib/company'
 import type { Broadcast } from '@/lib/terminal/types'
 import { styled } from '../../../../styled-system/jsx'
-import LedSign from '../LedSign'
+import CometMark from '../CometMark'
+import { engine, framework, gpu, heap, megabytes, platform, sessionAge } from '../machine'
 import { registry } from '../registry'
 import type { TerminalContext } from '../types'
-import { Heading, TermLink } from './ui'
-
-const Stat = styled.div`
-  & .k { color: var(--term-accent-2); }
-  & .v { color: var(--term-ink); }
-`
+import { getModelContext } from '../webmcp'
+import { TermLink } from './ui'
 
 const Wrap = styled.div`
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 1.6rem 3.2rem;
+  align-items: center;
+  gap: 1.6rem 3.6rem;
   padding: 0.8rem 0;
 `
 
-const Mark = styled.div`
-  width: 10rem;
-  flex-shrink: 0;
+const Panel = styled.div`
+  flex: 1 1 30rem;
+  min-width: 0;
 `
 
-const Panel = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
+const Host = styled.div`
+  font-weight: var(--font-bold);
+  color: var(--term-accent);
+
+  & span { color: var(--term-faint); }
+  & b { color: var(--term-accent-2); }
+`
+
+const Facts = styled.dl`
+  display: grid;
+  /* The longest key, spelled out, so the two halves share one column line. */
+  grid-template-columns: 8ch minmax(0, 1fr);
+  column-gap: 1.6rem;
+  margin: 0.4rem 0 0;
+  padding-top: 0.6rem;
+  border-top: 1px solid rgba(244, 240, 255, 0.16);
+
+  & + & { margin-top: 0.8rem; }
+  & dt { margin: 0; color: var(--term-accent-2); }
+  & dd { margin: 0; color: var(--term-ink); }
 `
 
 const Swatches = styled.div`
   display: flex;
-  gap: 3px;
-  margin-top: 1rem;
+  margin-top: 1.4rem;
 
   & span {
-    width: 1.4rem;
+    width: 2.8rem;
     height: 1.4rem;
-    border-radius: 1px;
   }
 `
 
 const SWATCHES = [
-  '--led-1',
-  '--led-2',
   '--led-3',
   '--led-4',
-  '--term-accent',
+  '--led-1',
+  '--led-2',
   '--term-accent-2',
   '--term-accent-3',
+  '--term-soft',
   '--term-ink',
 ]
 
-const KEY_WIDTH = 9
-
-function Line({ k, children }: { k: string; children: React.ReactNode }) {
+function Fact({ k, children }: { k: string; children: React.ReactNode }) {
   return (
-    <Stat>
-      <span className="k">{k.padEnd(KEY_WIDTH, ' ')}</span>
-      <span className="v">{children}</span>
-    </Stat>
+    <>
+      <dt>{k}</dt>
+      <dd>{children}</dd>
+    </>
   )
 }
 
-function NeofetchView({ ctx }: { ctx: TerminalContext }) {
-  const b: Broadcast = ctx.broadcast
+function Machine({ ctx }: { ctx: TerminalContext }) {
+  const kernel = [framework(), COMMIT].filter(Boolean).join(' · ')
+  const chip = gpu()
+  const memory = heap()
+  const cores = navigator.hardwareConcurrency
   return (
+    <Facts>
+      <Fact k="os">
+        {engine().replace('/', ' ')} on {platform()}
+      </Fact>
+      {kernel && <Fact k="kernel">{kernel}</Fact>}
+      <Fact k="uptime">{sessionAge()}</Fact>
+      <Fact k="display">
+        {window.screen.width}x{window.screen.height} @{window.devicePixelRatio}x
+      </Fact>
+      {cores && <Fact k="cpu">{cores} cores</Fact>}
+      {chip && <Fact k="gpu">{chip}</Fact>}
+      {memory && (
+        <Fact k="memory">
+          {megabytes(memory.used)} MB / {megabytes(memory.limit)} MB
+        </Fact>
+      )}
+      <Fact k="shell">just-bash, {ctx.manifest.entries.length} files mounted</Fact>
+      {getModelContext() && <Fact k="agents">WebMCP, {ctx.tools.length} tools</Fact>}
+    </Facts>
+  )
+}
+
+function Company({ broadcast: b, navigate }: { broadcast: Broadcast; navigate: (href: string) => void }) {
+  return (
+    <Facts>
+      {b.latestShip && (
+        <Fact k="release">
+          <TermLink href={b.latestShip.url} navigate={navigate}>
+            {b.latestShip.project} v{b.latestShip.version}
+          </TermLink>
+        </Fact>
+      )}
+      {b.latestPost && (
+        <Fact k="essay">
+          <TermLink href={b.latestPost.href} navigate={navigate}>
+            {b.latestPost.title}
+          </TermLink>
+        </Fact>
+      )}
+      {b.flagships.length > 0 && (
+        <Fact k="products">
+          {b.flagships.map((f, i) => (
+            <span key={f.href}>
+              {i > 0 && ' · '}
+              <TermLink href={f.href} navigate={navigate}>
+                {f.title}
+              </TermLink>
+            </span>
+          ))}
+        </Fact>
+      )}
+      <Fact k="content">{`${b.projectCount} projects · ${b.postCount} posts · ${b.labCount} lab`}</Fact>
+    </Facts>
+  )
+}
+
+registry.register({
+  aliases: ['sysinfo', 'fastfetch'],
+  group: 'content',
+  name: 'neofetch',
+  run: (_args, ctx) => (
     <Wrap>
-      <Mark>
-        <LedSign cell="0.9rem" label="Hyperbliss mark" text="HB" />
-      </Mark>
+      <CometMark />
       <Panel>
-        <Heading>guest@hyperbliss</Heading>
-        {b.latestShip && (
-          <Line k="release">
-            <TermLink href={b.latestShip.url} navigate={ctx.navigate}>
-              {b.latestShip.project} v{b.latestShip.version}
-            </TermLink>
-          </Line>
-        )}
-        {b.latestPost && (
-          <Line k="essay">
-            <TermLink href={b.latestPost.href} navigate={ctx.navigate}>
-              {b.latestPost.title}
-            </TermLink>
-            {b.latestPost.date ? ` · ${b.latestPost.date}` : ''}
-          </Line>
-        )}
-        {b.flagships.length > 0 && (
-          <Line k="products">
-            {b.flagships.map((f, i) => (
-              <span key={f.href}>
-                {i > 0 && ' · '}
-                <TermLink href={f.href} navigate={ctx.navigate}>
-                  {f.title}
-                </TermLink>
-              </span>
-            ))}
-          </Line>
-        )}
-        <Line k="content">{`${b.projectCount} projects · ${b.postCount} posts · ${b.labCount} lab`}</Line>
+        <Host>
+          guest<span>@</span>
+          <b>{new URL(BASE_URL).host}</b>
+        </Host>
+        <Machine ctx={ctx} />
+        <Company broadcast={ctx.broadcast} navigate={ctx.navigate} />
         <Swatches aria-hidden="true">
           {SWATCHES.map((token) => (
             <span key={token} style={{ background: `var(${token})` }} />
@@ -112,13 +161,6 @@ function NeofetchView({ ctx }: { ctx: TerminalContext }) {
         </Swatches>
       </Panel>
     </Wrap>
-  )
-}
-
-registry.register({
-  aliases: ['sysinfo'],
-  group: 'content',
-  name: 'neofetch',
-  run: (_args, ctx) => <NeofetchView ctx={ctx} />,
-  summary: 'the site at a glance',
+  ),
+  summary: 'this machine and this company, at a glance',
 })

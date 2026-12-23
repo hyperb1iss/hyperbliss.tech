@@ -49,9 +49,10 @@ interface BashCreateOptions {
 type BashFactory = (options: BashCreateOptions) => BashLike | Promise<BashLike>
 
 const BASE_ENV: Record<string, string> = { HOME: '/', PWD: '/', TERM: 'xterm-256color' }
-// Human-typed commands get a timeout too (the agent passes its own 8s). Without
-// one, a wedged just-bash engine holds the shared session lock forever and
-// starves every later command; on timeout the session is reset and rebuilt.
+// Every command gets a timeout, whoever runs it, unless the caller sets a
+// shorter one. Without it a wedged just-bash engine holds the shared session
+// lock forever and starves every later command; on timeout the session is reset
+// and rebuilt.
 const DEFAULT_SHELL_TIMEOUT_MS = 15_000
 const SHELL_ENGINE_LIMIT = 16_384
 const SHELL_EXECUTION_LIMITS: NonNullable<BashCreateOptions['executionLimits']> = {
@@ -258,21 +259,18 @@ export function createShellSession({ createBash = defaultCreateBash, fetchBodies
     }
   }
 
-  function createExecutionSignal(parent: AbortSignal | undefined, timeoutMs: number | undefined) {
+  function createExecutionSignal(parent: AbortSignal | undefined, timeoutMs: number) {
     const controller = new AbortController()
     const abortFromParent = () => {
       if (!controller.signal.aborted && parent) controller.abort(abortReason(parent))
     }
     if (parent?.aborted) abortFromParent()
     else parent?.addEventListener('abort', abortFromParent, { once: true })
-    const timer =
-      timeoutMs && timeoutMs > 0
-        ? globalThis.setTimeout(() => controller.abort(new ShellTimeoutError()), timeoutMs)
-        : null
+    const timer = globalThis.setTimeout(() => controller.abort(new ShellTimeoutError()), timeoutMs)
 
     return {
       dispose: () => {
-        if (timer) globalThis.clearTimeout(timer)
+        globalThis.clearTimeout(timer)
         parent?.removeEventListener('abort', abortFromParent)
       },
       signal: controller.signal,
@@ -295,7 +293,7 @@ export function createShellSession({ createBash = defaultCreateBash, fetchBodies
   }
 
   const execShell: ExecShell = async (line, ctx, options = {}) => {
-    const managed = createExecutionSignal(ctx.signal, options.timeoutMs)
+    const managed = createExecutionSignal(ctx.signal, options.timeoutMs ?? DEFAULT_SHELL_TIMEOUT_MS)
     const runGeneration = generation
     let acquired = false
     let settled = false
@@ -363,7 +361,7 @@ export function createShellSession({ createBash = defaultCreateBash, fetchBodies
   const runShell: ShellRunner = async (line, ctx) => {
     let result: ExecShellResult
     try {
-      result = await execShell(line, ctx, { timeoutMs: DEFAULT_SHELL_TIMEOUT_MS })
+      result = await execShell(line, ctx)
     } catch (error) {
       if (isAbortError(error)) return
       if (error instanceof ShellUnavailableError) {

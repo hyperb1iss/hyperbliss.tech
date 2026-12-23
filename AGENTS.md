@@ -129,6 +129,16 @@ pnpm format          # Biome + Prettier formatting
 - `app/cyberscape/CyberScape.ts` — Header particle system
 - `app/components/front/` — Front page (hero, product chapters, lead story, feed)
 - `app/components/terminal/` — Pull-down console and its commands
+- `app/components/terminal/session.tsx`: One shell and scrollback per tab,
+  shared by the console, browser agents, and the devtools. It outlives the panel
+- `app/components/terminal/webmcp.ts`: The tools browser agents get. The `mcp`
+  command and `hyperbliss.tools` call the same functions
+- `app/components/terminal/devtools.ts`: The devtools banner and
+  `window.hyperbliss`
+- `app/lib/comet.ts`: The logo's shooting star, as pure math. neofetch, the
+  devtools banner, and the curl card all draw from it
+- `app/lib/ansi.ts` + `netlify/edge-functions/terminal.ts`: What `curl` gets.
+  The edge function matches terminal user agents only
 - `app/lib/feed.ts` — Merges essays, lab, releases, launches into the feed
 - `app/lib/github.ts` — Releases, repo stats, activity. With GITHUB_TOKEN
   or GH_TOKEN (set on Netlify) every repo's facts come from one GraphQL

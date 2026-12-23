@@ -5,39 +5,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import '@/components/terminal/commands'
 import { execute } from '@/components/terminal/executor'
 import { registry as shared } from '@/components/terminal/registry'
-import { makeHarness } from './_harness'
+import { FakeModelContext, installModelContext, makeHarness } from './_harness'
 
 const run = async (line: string, history: string[] = []) => {
   const h = makeHarness({ history, registry: shared })
   await execute(line, h.ctx)
   return h
-}
-
-class FakeModelContext extends EventTarget implements ModelContext {
-  constructor(
-    private readonly tools: ModelContextTool[] | null,
-    private readonly error: Error | null = null,
-  ) {
-    super()
-  }
-
-  registerTool(): void {}
-
-  async getTools(): Promise<ModelContextTool[]> {
-    if (this.error) throw this.error
-    return this.tools ?? []
-  }
-}
-
-class PartialModelContext extends EventTarget implements ModelContext {
-  registerTool(): void {}
-}
-
-function installModelContext(modelContext: ModelContext | undefined) {
-  Object.defineProperty(document, 'modelContext', {
-    configurable: true,
-    value: modelContext,
-  })
 }
 
 afterEach(() => {
@@ -47,18 +20,7 @@ afterEach(() => {
 
 describe('registered command set', () => {
   it('registers the core commands', () => {
-    for (const name of [
-      'help',
-      'clear',
-      'neofetch',
-      'projects',
-      'blog',
-      'lab',
-      'about',
-      'contact',
-      'resume',
-      'agent',
-    ]) {
+    for (const name of ['help', 'clear', 'neofetch', 'projects', 'blog', 'lab', 'about', 'contact', 'resume', 'mcp']) {
       expect(shared.get(name), name).toBeDefined()
     }
   })
@@ -142,32 +104,27 @@ describe('registered command set', () => {
     expect(filled.printedText()).toContain('neofetch')
   })
 
-  it('agent reports disabled when the site flag is off', async () => {
+  it('mcp says whether this browser hands the tools to an agent', async () => {
     vi.stubEnv('NEXT_PUBLIC_TERMINAL_HERO', 'true')
     vi.stubEnv('NEXT_PUBLIC_WEBMCP', 'false')
+    expect((await run('mcp')).printedText()).toContain('WebMCP is off in this build')
 
-    const h = await run('agent')
+    vi.stubEnv('NEXT_PUBLIC_WEBMCP', 'true')
+    expect((await run('mcp')).printedText()).toContain('this browser has no WebMCP')
 
-    expect(h.printedText()).toContain('WebMCP: disabled on this build')
+    const modelContext = new FakeModelContext()
+    await modelContext.registerTool({ description: 'Tool', execute: async () => null, name: 'one' })
+    installModelContext(modelContext)
+    expect((await run('mcp')).printedText()).toContain('WebMCP is on: 1 registered')
+    // The name it had before.
+    expect((await run('agent')).printedText()).toContain('WebMCP is on')
+
+    vi.spyOn(modelContext, 'getTools').mockRejectedValue(new Error('boom'))
+    expect((await run('mcp')).printedText()).toContain('would not list its tools')
   })
 
-  it('agent reports ready, unsupported, and getTools failure states', async () => {
-    vi.stubEnv('NEXT_PUBLIC_TERMINAL_HERO', 'true')
-    vi.stubEnv('NEXT_PUBLIC_WEBMCP', 'true')
-
-    installModelContext(
-      new FakeModelContext([
-        { description: 'Tool', inputSchema: { type: 'object' }, name: 'search_content' },
-        { description: 'Tool', inputSchema: { type: 'object' }, name: 'get_site_status' },
-      ]),
-    )
-    expect((await run('agent')).printedText()).toContain('WebMCP: ready · 2 tools')
-
-    installModelContext(new PartialModelContext())
-    expect((await run('agent')).printedText()).toContain('WebMCP: unsupported in this browser')
-
-    installModelContext(new FakeModelContext(null, new Error('boom')))
-    expect((await run('agent')).printedText()).toContain('WebMCP: tools unavailable')
+  it('mcp refuses a tool that does not exist', async () => {
+    expect((await run('mcp nope')).printedText()).toContain("no tool called 'nope'")
   })
 
   it('ssh greets for the right host and refuses others', async () => {

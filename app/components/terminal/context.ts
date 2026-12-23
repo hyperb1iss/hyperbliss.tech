@@ -5,6 +5,7 @@
 import type { ReactNode } from 'react'
 import type { Broadcast, Manifest } from '@/lib/terminal/types'
 import type { CommandRegistry, OutputStream, TerminalContext } from './types'
+import type { AgentTool } from './webmcp'
 
 export interface ContextDeps {
   manifest: Manifest
@@ -19,6 +20,7 @@ export interface ContextDeps {
   cwd?: string
   setCwd?: (cwd: string) => void
   signal?: AbortSignal
+  tools?: readonly AgentTool[]
 }
 
 export function createContext(deps: ContextDeps): TerminalContext {
@@ -35,5 +37,6 @@ export function createContext(deps: ContextDeps): TerminalContext {
     setCwd: deps.setCwd ?? (() => {}),
     setTheme: deps.setTheme,
     signal: deps.signal,
+    tools: deps.tools ?? [],
   }
 }

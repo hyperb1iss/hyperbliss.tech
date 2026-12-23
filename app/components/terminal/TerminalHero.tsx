@@ -7,20 +7,17 @@
 
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { trackTerminalCommand } from '@/lib/analytics'
 import type { Broadcast, Manifest } from '@/lib/terminal/types'
 import { styled } from '../../../styled-system/jsx'
 import CommandChips from './CommandChips'
 import CommandPalette from './CommandPalette'
 import './commands'
-import { fetchFsBodies, setFsVersion } from './fsClient'
 import { registry } from './registry'
+import type { ConsoleSession } from './session'
 import { decodeSession } from './share'
-import { createShellSession, type ShellSession } from './shell'
-import type { TerminalHandle } from './Terminal'
-import { applyTerminalTheme } from './theme'
-import { isWebMcpEnabled, registerAgentTools } from './webmcp'
+import type { AgentTool } from './webmcp'
 
 const HeroWrap = styled.section`
   position: relative;
@@ -84,6 +81,9 @@ const Terminal = dynamic(() => import('./Terminal'), {
 export interface TerminalHeroProps {
   manifest: Manifest
   broadcast: Broadcast
+  /** The tab's console session: scrollback, shell, and the way back to this terminal. */
+  session: ConsoleSession
+  tools: readonly AgentTool[]
 }
 
 function safeDecode(value: string): string {
@@ -94,9 +94,9 @@ function safeDecode(value: string): string {
   }
 }
 
-export default function TerminalHero({ manifest, broadcast }: TerminalHeroProps) {
+export default function TerminalHero({ manifest, broadcast, session, tools }: TerminalHeroProps) {
   const router = useRouter()
-  const handleRef = useRef<TerminalHandle | null>(null)
+  const { handle } = session
   const [autoFocus, setAutoFocus] = useState(false)
 
   // Undefined until the URL is read, so the console never prints its welcome
@@ -109,15 +109,6 @@ export default function TerminalHero({ manifest, broadcast }: TerminalHeroProps)
     setReplay(isAnchor ? [] : decodeSession(hash))
   }, [])
 
-  // File bodies are fetched under the manifest's content version, so a deploy
-  // (or an edit in dev) is a fresh URL and never a cached old file.
-  setFsVersion(manifest.version)
-
-  // One shell session for human input and agent tools, preserving cwd/exports.
-  const shellRef = useRef<ShellSession | null>(null)
-  const shellSession = shellRef.current ?? createShellSession({ fetchBodies: fetchFsBodies })
-  shellRef.current = shellSession
-
   // Auto-focus only on true mouse devices so we never pop the soft keyboard on
   // touch — chips are the touch entry point. `hover: hover` + `pointer: fine`
   // is the canonical "has a mouse" query and avoids mobile false-positives.
@@ -127,26 +118,15 @@ export default function TerminalHero({ manifest, broadcast }: TerminalHeroProps)
 
   const [paletteOpen, setPaletteOpen] = useState(false)
 
-  const runChip = useCallback((command: string) => {
-    handleRef.current?.run(command)
-    handleRef.current?.focus()
-  }, [])
+  const runChip = useCallback(
+    (command: string) => {
+      handle.current?.run(command)
+      handle.current?.focus()
+    },
+    [handle],
+  )
 
   const onNavigate = useCallback((href: string) => router.push(href), [router])
-
-  useEffect(() => {
-    if (!isWebMcpEnabled()) return
-    return registerAgentTools({
-      broadcast,
-      execShell: shellSession.execShell,
-      fetchBodies: fetchFsBodies,
-      handleRef,
-      manifest,
-      navigate: onNavigate,
-      onToolCall: (name) => trackTerminalCommand(`agent:${name}`),
-      setTheme: applyTerminalTheme,
-    })
-  }, [broadcast, manifest, onNavigate, shellSession.execShell])
 
   // ⌘K / Ctrl+K toggles the command palette.
   useEffect(() => {
@@ -167,23 +147,25 @@ export default function TerminalHero({ manifest, broadcast }: TerminalHeroProps)
           autoFocusInput={autoFocus}
           broadcast={broadcast}
           footer={<CommandChips onCategory={trackTerminalCommand} onRun={runChip} />}
-          handleRef={handleRef}
+          handleRef={handle}
           manifest={manifest}
           onCommandCategory={trackTerminalCommand}
           onNavigate={onNavigate}
           replayCommands={replay}
-          shellRunner={shellSession.runShell}
+          scrollback={session.scrollback}
+          shellRunner={session.shell.runShell}
+          tools={tools}
         />
       </Frame>
       <CommandPalette
         onClose={() => {
           setPaletteOpen(false)
           // Back to the prompt, so typing continues where it left off.
-          handleRef.current?.focus()
+          handle.current?.focus()
         }}
         onRun={(command) => {
           trackTerminalCommand(`palette:${command}`)
-          handleRef.current?.run(command)
+          handle.current?.run(command)
         }}
         open={paletteOpen}
         registry={registry}

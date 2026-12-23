@@ -164,6 +164,26 @@ describe('shell runner (just-bash)', () => {
     expect(ok.out()).toContain('Stefanie builds tools')
   })
 
+  it('times out a command whose caller set no limit, and frees the session', async () => {
+    vi.useFakeTimers()
+    try {
+      const createBash = vi.fn(() => ({
+        exec: (line: string) =>
+          line === 'hang'
+            ? new Promise<never>(() => {})
+            : Promise.resolve({ env: { PWD: '/' }, exitCode: 0, stderr: '', stdout: line }),
+        getEnv: () => ({ PWD: '/' }),
+      }))
+      const session = createShellSession({ createBash, fetchBodies: vi.fn(async () => ({})) })
+      const hung = expect(session.execShell('hang', { manifest })).rejects.toMatchObject({ name: 'ShellTimeoutError' })
+      await vi.advanceTimersByTimeAsync(15_000)
+      await hung
+      await expect(session.execShell('pwd', { manifest })).resolves.toMatchObject({ stdout: 'pwd' })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('serializes execShell calls around the shared session env', async () => {
     const starts: Array<{ cwd: string; line: string }> = []
     let releaseFirst!: () => void

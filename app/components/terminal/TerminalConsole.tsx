@@ -8,16 +8,31 @@
 // renders nothing until mounted so the server pass stays SSR-safe.
 
 import { AnimatePresence, motion } from 'framer-motion'
-import { usePathname } from 'next/navigation'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { usePathname, useRouter } from 'next/navigation'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { trackTerminalCommand } from '@/lib/analytics'
 import type { Broadcast, Manifest } from '@/lib/terminal/types'
 import { css } from '../../../styled-system/css'
 import { useHeaderContext } from '../HeaderContext'
+import { fetchFsBodies, setFsVersion } from './fsClient'
+import LedSign from './LedSign'
+import { createConsoleSession } from './session'
+import { createShellSession } from './shell'
 import TerminalHero from './TerminalHero'
-import { restoreTerminalTheme } from './theme'
+import { applyTerminalTheme, restoreTerminalTheme } from './theme'
+import { createAgentTools, isWebMcpEnabled, registerAgentTools } from './webmcp'
 
 const silkEase = [0.23, 1, 0.32, 1] as const
+
+/** How long the handle keeps showing what an agent just did. */
+const AGENT_SHOWN_MS = 2600
+/** Agents write their own arguments, so the log quotes only so much of a call. */
+const AGENT_ECHO_LIMIT = 160
+
+/** Typing a backtick somewhere means a backtick, not the console. */
+const isEditable = (target: EventTarget | null) =>
+  target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
 
 // The nav heights from Header.tsx, collapsed and expanded, per breakpoint. The
 // console only shows while the header is expanded, so the panel tucks under the
@@ -119,6 +134,14 @@ const handleStyles = css`
     display: none;
   }
 
+  /* While a browser agent works, the prompt is the agent's. */
+  &[data-agent='true'] {
+    border-color: var(--term-accent-2);
+  }
+  &[data-agent='true'] .prompt {
+    color: var(--term-accent-2);
+  }
+
   & svg {
     width: 14px;
     height: 14px;
@@ -142,6 +165,15 @@ export default function TerminalConsole({ manifest, broadcast }: TerminalConsole
   const { isConsoleOpen, setConsoleOpen, setIsExpanded } = useHeaderContext()
   const [mounted, setMounted] = useState(false)
   const pathname = usePathname()
+  const router = useRouter()
+
+  // The session belongs to the tab, not to the panel: the panel comes and goes,
+  // and agents and the devtools use the shell without ever opening it.
+  const [session] = useState(() => createConsoleSession(createShellSession({ fetchBodies: fetchFsBodies })))
+
+  // File bodies are fetched under the manifest's content version, so a deploy
+  // (or an edit in dev) is a fresh URL and never a cached old file.
+  setFsVersion(manifest.version)
 
   // The console always starts closed and is summoned from the handle. Gate the
   // portal until the client has mounted, and tear the expansion down on unmount
@@ -171,13 +203,93 @@ export default function TerminalConsole({ manifest, broadcast }: TerminalConsole
     setIsExpanded(false)
   }, [setConsoleOpen, setIsExpanded])
 
+  const open = useCallback(() => {
+    setConsoleOpen(true)
+    setIsExpanded(true)
+  }, [setConsoleOpen, setIsExpanded])
+
   const handleRef = useRef<HTMLButtonElement>(null)
 
-  const toggle = useCallback(() => {
-    const next = !isConsoleOpen
-    setConsoleOpen(next)
-    setIsExpanded(next)
-  }, [isConsoleOpen, setConsoleOpen, setIsExpanded])
+  const tools = useMemo(
+    () =>
+      createAgentTools({
+        broadcast,
+        execShell: session.shell.execShell,
+        fetchBodies: fetchFsBodies,
+        lightSign: async (message, scroll) => {
+          open()
+          await session.ready()
+          session.print(<LedSign scroll={scroll} text={message} />)
+        },
+        manifest,
+        navigate: (href) => router.push(href),
+        print: session.print,
+        setCwd: session.setCwd,
+        setTheme: applyTerminalTheme,
+      }),
+    [broadcast, manifest, open, router, session],
+  )
+
+  // Agents get the tools as soon as the page is up, console open or not. What
+  // they do is never silent: it shows on the handle as it happens and stays in
+  // the log at the agent's own prompt.
+  const [agentCall, setAgentCall] = useState<string | null>(null)
+  useEffect(() => {
+    if (!isWebMcpEnabled()) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const withdraw = registerAgentTools(tools, (name, input) => {
+      trackTerminalCommand(`agent:${name}`)
+      const args = Object.keys(input).length > 0 ? ` ${JSON.stringify(input)}` : ''
+      const line = name === 'run_shell' && typeof input.line === 'string' ? input.line : `${name}${args}`
+      session.echoAgent(line.length > AGENT_ECHO_LIMIT ? `${line.slice(0, AGENT_ECHO_LIMIT)}…` : line)
+      setAgentCall(name)
+      clearTimeout(timer)
+      timer = setTimeout(() => setAgentCall(null), AGENT_SHOWN_MS)
+    })
+    return () => {
+      clearTimeout(timer)
+      withdraw()
+    }
+  }, [session, tools])
+
+  // window.hyperbliss, for whoever has the browser's console open. Its own
+  // chunk, fetched when the page has nothing better to do.
+  useEffect(() => {
+    let cancelled = false
+    const install = async () => {
+      const { installDevtools } = await import('./devtools')
+      if (cancelled) return
+      installDevtools({
+        execShell: session.shell.execShell,
+        manifest,
+        run: async (line) => {
+          open()
+          return (await session.ready()).run(line)
+        },
+        setCwd: session.setCwd,
+        setOpen: (next) => (next ? open() : close()),
+        tools,
+      })
+    }
+    const idle = window.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 1))
+    idle(() => void install())
+    return () => {
+      cancelled = true
+    }
+  }, [close, manifest, open, session, tools])
+
+  // The backtick drops the console, as it has since Quake. Escape puts it back,
+  // because inside the shell a backtick is just a backtick.
+  useEffect(() => {
+    if (isConsoleOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '`' || e.metaKey || e.ctrlKey || e.altKey || e.repeat || isEditable(e.target)) return
+      e.preventDefault()
+      open()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [isConsoleOpen, open])
 
   // Open is always deliberate, so treat it as a focused overlay: Escape closes
   // and the page behind stops scrolling on every breakpoint while the console
@@ -231,7 +343,7 @@ export default function TerminalConsole({ manifest, broadcast }: TerminalConsole
             transition={{ duration: 0.28, ease: silkEase }}
           >
             <div className={scrollStyles}>
-              <TerminalHero broadcast={broadcast} manifest={manifest} />
+              <TerminalHero broadcast={broadcast} manifest={manifest} session={session} tools={tools} />
             </div>
           </motion.div>
         )}
@@ -239,10 +351,12 @@ export default function TerminalConsole({ manifest, broadcast }: TerminalConsole
 
       <button
         aria-expanded={isConsoleOpen}
+        aria-keyshortcuts="`"
         aria-label={isConsoleOpen ? 'Close terminal console' : 'Open terminal console'}
         className={handleStyles}
+        data-agent={agentCall !== null}
         data-open={isConsoleOpen}
-        onClick={toggle}
+        onClick={isConsoleOpen ? close : open}
         ref={handleRef}
         type="button"
       >
@@ -259,7 +373,7 @@ export default function TerminalConsole({ manifest, broadcast }: TerminalConsole
         >
           <polyline points="6 9 12 15 18 9" />
         </motion.svg>
-        <span className="prompt">guest@hyperbliss:~$</span>
+        <span className="prompt">{agentCall ? `agent@hyperbliss:~$ ${agentCall}` : 'guest@hyperbliss:~$'}</span>
         <span aria-hidden="true" className="caret" />
       </button>
     </div>,
