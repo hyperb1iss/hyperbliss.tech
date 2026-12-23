@@ -9,17 +9,19 @@ Publish blog posts from `content/posts/` to dev.to as drafts. The post is format
 
 ## Usage
 
-Invoked as `/hypercast <slug>` where slug matches a file in `content/posts/`. Example:
+Invoked as `/hypercast <slug>` where slug is the post's public URL slug, the
+filename in `content/posts/` without its date prefix. The full filename works
+too. Example:
 
 ```
-/hypercast 2026.04.04_terminal-renaissance
+/hypercast terminal-renaissance
 ```
 
 To list available posts: `/hypercast list`
 
 ## Workflow
 
-1. **Read** the markdown file from `content/posts/{slug}.md`
+1. **Read** the markdown file from `content/posts/{YYYY.MM.DD}_{slug}.md`
 2. **Convert** to dev.to format using the conversion rules below
 3. **Publish** as a draft via `POST https://dev.to/api/articles`
 4. **Report** the draft URL for review
@@ -141,7 +143,7 @@ After successful publish:
 
 ## Listing Posts
 
-When invoked with `list`, read the `content/posts/` directory and display available slugs with their titles and dates.
+When invoked with `list`, read the `content/posts/` directory and display available slugs (without the date prefix) with their titles and dates.
 
 ## Additional Resources
 
