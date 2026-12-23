@@ -5,6 +5,7 @@
 // Self-registers on import.
 
 import { styled } from '../../../../styled-system/jsx'
+import { bootTimeline, engine, heap, megabytes, platform, sessionAge } from '../machine'
 import { registry } from '../registry'
 import { text } from '../render'
 import StatusBoard from '../StatusBoard'
@@ -41,14 +42,6 @@ const builtOn = (iso: string) => {
     : `${at.getFullYear()}-${pad2(at.getMonth() + 1)}-${pad2(at.getDate())}`
 }
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
-
-/** How long this page has been open, as uptime prints it. */
-function sessionAge(): string {
-  const mins = Math.floor((typeof performance === 'undefined' ? 0 : performance.now()) / 60000)
-  if (mins < 1) return 'less than a minute'
-  if (mins < 60) return `${mins} min`
-  return `${Math.floor(mins / 60)}:${pad2(mins % 60)}`
-}
 
 registry.register({
   group: 'fun',
@@ -101,73 +94,35 @@ registry.register({
 
 const stamp = (ms: number) => `[${(Math.max(0, ms) / 1000).toFixed(6).padStart(11)}]`
 
-/** The browser engine and version, read from the user agent. */
-function engine(): string {
-  const ua = typeof navigator === 'undefined' ? '' : navigator.userAgent
-  const hit =
-    ua.match(/(Firefox)\/([\d.]+)/) ??
-    ua.match(/(Edg)\/([\d.]+)/) ??
-    ua.match(/(Chrome)\/([\d.]+)/) ??
-    ua.match(/Version\/([\d.]+).*(Safari)/)
-  if (!hit) return 'browser'
-  const [name, version] = hit[2] === 'Safari' ? [hit[2], hit[1]] : [hit[1], hit[2]]
-  return `${name === 'Edg' ? 'Edge' : name}/${version.split('.')[0]}`
-}
-
-const platform = () => (typeof navigator === 'undefined' ? 'web' : navigator.platform || 'web')
-
 registry.register({
   group: 'fun',
   name: 'dmesg',
   run: (_args, ctx) => {
-    const nav = performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined
-    const files = ctx.manifest.entries
-    const bytes = files.reduce((sum, e) => sum + e.bytes, 0)
-    const loaded = nav?.loadEventEnd || nav?.domContentLoadedEventEnd || 0
-    const lines: Array<[number, string]> = [[0, `hyperbliss console booting on ${engine()} (${platform()})`]]
-    if (nav) {
-      lines.push([nav.responseStart, 'net: first byte'])
-      lines.push([nav.domInteractive, 'dom: interactive'])
-      if (nav.loadEventEnd) {
-        const kb = nav.transferSize ? `, ${Math.round(nav.transferSize / 1024)} kB document` : ''
-        lines.push([nav.loadEventEnd, `page: load complete${kb}`])
-      }
-    }
-    lines.push([loaded, `display: ${window.innerWidth}x${window.innerHeight} @${window.devicePixelRatio}x`])
-    if (navigator.hardwareConcurrency) lines.push([loaded, `cpu: ${navigator.hardwareConcurrency} logical cores`])
-    if (document.fonts) lines.push([loaded, `fonts: ${document.fonts.size} faces`])
-    lines.push([loaded, `vfs: mounted ${files.length} files (${Math.round(bytes / 1024)} kB) at /`])
-    lines.push([loaded, `theme: ${document.documentElement.getAttribute('data-terminal-theme') ?? 'silk'}`])
-    lines.push([performance.now(), 'console: you ran dmesg'])
-    return <Pre>{lines.map(([ms, line]) => `${stamp(ms)} ${line}`).join('\n')}</Pre>
+    const events = [...bootTimeline(ctx.manifest), { at: performance.now(), event: 'console: you ran dmesg' }]
+    return <Pre>{events.map(({ at, event }) => `${stamp(at)} ${event}`).join('\n')}</Pre>
   },
   summary: "this page's real boot log",
 })
 
 // ── free: the tab's JavaScript heap ─────────────────────────────────────────
 
-interface HeapInfo {
-  jsHeapSizeLimit: number
-  usedJSHeapSize: number
-}
-
 registry.register({
   group: 'fun',
   name: 'free',
   run: () => {
-    const heap = (performance as Performance & { memory?: HeapInfo }).memory
+    const memory = heap()
     const device = (navigator as Navigator & { deviceMemory?: number }).deviceMemory
-    if (!heap) {
+    if (!memory) {
       return text(
         device
           ? `this browser keeps its heap private; the device reports about ${device} GB of memory`
           : 'this browser keeps its memory numbers private',
       )
     }
-    const mb = (n: number) => String(Math.round(n / 1048576)).padStart(8)
+    const mb = (n: number) => String(megabytes(n)).padStart(8)
     const rows = [
       `${''.padEnd(7)}${'total'.padStart(8)}${'used'.padStart(8)}${'free'.padStart(8)}`,
-      `${'Heap:'.padEnd(7)}${mb(heap.jsHeapSizeLimit)}${mb(heap.usedJSHeapSize)}${mb(heap.jsHeapSizeLimit - heap.usedJSHeapSize)}`,
+      `${'Heap:'.padEnd(7)}${mb(memory.limit)}${mb(memory.used)}${mb(memory.limit - memory.used)}`,
     ]
     if (device) rows.push(`${'Device:'.padEnd(7)}${String(device * 1024).padStart(8)}`)
     return <Pre>{`${rows.join('\n')}\n(MB, this tab's JavaScript heap)`}</Pre>
