@@ -139,7 +139,7 @@ export default function BlogPost({
                 )}
               </div>
               <div className="blog-post__footer-links">
-                <Link href="/blog/">All writing →</Link>
+                <Link href="/blog/">All posts →</Link>
               </div>
             </Reveal>
           )}

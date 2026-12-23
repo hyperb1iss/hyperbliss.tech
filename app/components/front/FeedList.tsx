@@ -111,7 +111,7 @@ interface FeedListProps {
   startOrder?: number
   /** Visually hidden heading for the list. Pass null when the page title already names it. */
   heading?: string | null
-  /** Show the kind badge per row. Off for single-kind pages like Writing. */
+  /** Show the kind badge per row. Off for single-kind pages like the blog. */
   showKind?: boolean
   /** Cap the list width for reading comfort on wide index pages. */
   narrow?: boolean

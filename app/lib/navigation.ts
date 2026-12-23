@@ -8,12 +8,11 @@ export interface NavItem {
 
 /**
  * Main navigation, in display order. Labels and routes are decoupled so the
- * nav can say "Products" and "Writing" while the pages keep living at
- * /projects and /blog.
+ * nav can say "Products" while the pages keep living at /projects.
  */
 export const NAV_ITEMS: readonly NavItem[] = [
   { href: '/projects', label: 'Products' },
-  { href: '/blog', label: 'Writing' },
+  { href: '/blog', label: 'Blog' },
   { href: '/lab', label: 'Lab' },
   { also: ['/resume'], href: '/about', label: 'About' },
 ]
@@ -37,7 +36,7 @@ export const FOOTER_COLUMNS: ReadonlyArray<{ title: string; links: readonly NavI
     links: [
       { href: '/about/', label: 'About' },
       { href: '/about/#founder', label: 'Founder' },
-      { href: '/blog/', label: 'Writing' },
+      { href: '/blog/', label: 'Blog' },
       { href: '/lab/', label: 'Lab' },
     ],
     title: 'Company',

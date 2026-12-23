@@ -143,7 +143,7 @@ export default function NotFoundPage() {
             See the products
           </Link>
           <Link className={secondaryStyles} href="/blog/">
-            Read the writing
+            Read the blog
           </Link>
         </Actions>
       </Stage>
