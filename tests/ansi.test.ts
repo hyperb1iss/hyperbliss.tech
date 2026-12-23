@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ansiPage, COLUMNS, markdownCard } from '@/lib/ansi'
+import { ansiPage, COLUMNS, markdownCard, missingPage } from '@/lib/ansi'
 import terminal, { config } from '../netlify/edge-functions/terminal'
 import { testBroadcast, testManifest } from './terminal/_harness'
 
@@ -25,6 +25,11 @@ describe('ansiPage', () => {
     const read = vi.fn()
     expect(await ansiPage(['etc', 'passwd'], { broadcast: testBroadcast, manifest: testManifest }, read)).toBeNull()
     expect(read).not.toHaveBeenCalled()
+    for (const inherited of ['constructor', 'toString', '__proto__']) expect(await page([inherited])).toBeNull()
+  })
+
+  it('never sends a control character back from the request', () => {
+    expect(missingPage(['blog', '\x1b]0;pwned\x07', '\x9b2J'])).toBe('nothing at /blog/]0;pwned/2J\n')
   })
 })
 
@@ -53,6 +58,8 @@ describe('the curl door', () => {
     expect(ask('/')).toBe('/api/ansi/')
     expect(ask('/blog/how-i-ai/')).toBe('/api/ansi/blog/how-i-ai/')
     expect(ask('/', 'text/html')).toBeUndefined()
+    // An old address goes on to its redirect instead of a 404.
+    expect(ask('/blog/2026.03.01_terminal-renaissance')).toBeUndefined()
   })
 
   it('never matches a browser or a crawler', () => {

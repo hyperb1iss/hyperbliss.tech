@@ -20,9 +20,12 @@ const bg = ([r, g, b]: Rgb) => `\x1b[48;2;${r};${g};${b}m`
 const paint = (color: Rgb, text: string) => `${fg(color)}${text}${RESET}`
 const bold = (text: string) => `\x1b[1m${text}\x1b[22m`
 
-/** Files are ours, but an escape byte in one should still print as nothing. */
+/**
+ * Text from outside this file: a page's body, a release's name, the path in a
+ * request. A terminal acts on control characters, C1 included, so none survive.
+ */
 // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping control characters is the purpose
-const plain = (text: string) => text.replace(/[\x00-\x08\x0b-\x1f\x7f]/g, '')
+const plain = (text: string) => text.replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '')
 
 const mix = (a: Rgb, b: Rgb, t: number): Rgb => [0, 1, 2].map((i) => Math.round(a[i] + (b[i] - a[i]) * t)) as never
 
@@ -87,8 +90,8 @@ export function homeCard({ broadcast: b }: { broadcast: Broadcast }): string {
     `${paint(CYAN, bold('guest'))}${paint(DIM, '@')}${paint(PINK, bold(host))}`,
     sweepText(TAGLINE),
     '',
-    ...(b.latestShip ? row('release', `${b.latestShip.project} v${b.latestShip.version}`, room) : []),
-    ...(b.latestPost ? row('essay', b.latestPost.title, room) : []),
+    ...(b.latestShip ? row('release', plain(`${b.latestShip.project} v${b.latestShip.version}`), room) : []),
+    ...(b.latestPost ? row('essay', plain(b.latestPost.title), room) : []),
     ...b.flagships.flatMap((f, i) => row(i === 0 ? 'products' : '', `${f.title.padEnd(11)}${path(f.href)}`, room)),
     '',
     ...row('source', REPO_URL.replace('https://', ''), room),
@@ -161,6 +164,9 @@ const SECTIONS: Record<string, { kind: ContentKind; title: string }> = {
   projects: { kind: 'project', title: 'Projects' },
 }
 
+/** What a terminal is told about a path with nothing on it. */
+export const missingPage = (path: readonly string[]) => `nothing at /${plain(path.join('/'))}\n`
+
 /** The page a terminal gets for a path, or null when nothing lives there. */
 export async function ansiPage(
   path: readonly string[],
@@ -168,7 +174,7 @@ export async function ansiPage(
   readBody: (path: string) => Promise<string | undefined>,
 ): Promise<string | null> {
   if (path.length === 0) return homeCard(data)
-  const section = path.length === 1 ? SECTIONS[path[0]] : undefined
+  const section = path.length === 1 && Object.hasOwn(SECTIONS, path[0]) ? SECTIONS[path[0]] : undefined
   if (section) {
     return listCard(
       section.title,

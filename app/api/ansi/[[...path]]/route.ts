@@ -1,7 +1,7 @@
 // Any page of the site, set for a terminal. netlify/edge-functions/terminal.ts
 // sends curl here from the page's own address.
 
-import { ansiPage } from '@/lib/ansi'
+import { ansiPage, missingPage } from '@/lib/ansi'
 import { getVirtualFsBodies } from '@/lib/terminal/fsBodies'
 import { getTerminalData } from '@/lib/terminal/getTerminalData'
 
@@ -17,6 +17,6 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pat
   const { path = [] } = await params
   const page = await ansiPage(path, await getTerminalData(), async (file) => (await getVirtualFsBodies([file]))[file])
   return page === null
-    ? new Response(`nothing at /${path.join('/')}\n`, { headers: HEADERS, status: 404 })
+    ? new Response(missingPage(path), { headers: HEADERS, status: 404 })
     : new Response(page, { headers: HEADERS })
 }

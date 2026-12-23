@@ -5,6 +5,9 @@
 export default function terminal(request: Request): URL | undefined {
   if (request.headers.get('accept')?.includes('text/html')) return undefined
   const { pathname } = new URL(request.url)
+  // Essays' old dated addresses redirect in next.config.mjs; let them, and curl
+  // arrives back here at the new one.
+  if (/^\/blog\/\d{4}\./.test(pathname)) return undefined
   return new URL(`/api/ansi${pathname.replace(/\/+$/, '')}/`, request.url)
 }
 
