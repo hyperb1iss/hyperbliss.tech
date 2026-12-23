@@ -43,28 +43,6 @@ export default defineConfig({
           '33%': { boxShadow: 'var(--glow-cyan)' },
           '66%': { boxShadow: 'var(--glow-pink)' },
         },
-        silkGlitchPrimary: {
-          '0%': {
-            clip: 'rect(10px, 9999px, 20px, 0)',
-          },
-          '50%': {
-            clip: 'rect(85px, 9999px, 90px, 0)',
-          },
-          '100%': {
-            clip: 'rect(45px, 9999px, 55px, 0)',
-          },
-        },
-        silkGlitchSecondary: {
-          '0%': {
-            clip: 'rect(60px, 9999px, 70px, 0)',
-          },
-          '50%': {
-            clip: 'rect(25px, 9999px, 35px, 0)',
-          },
-          '100%': {
-            clip: 'rect(5px, 9999px, 15px, 0)',
-          },
-        },
         silkGradientShift: {
           '0%, 100%': {
             backgroundPosition: '0% 50%',
@@ -172,23 +150,6 @@ export default defineConfig({
         silkSpin: {
           to: { transform: 'rotate(360deg)' },
         },
-        silkSponsorBannerHeartbeat: {
-          '0%, 100%': {
-            transform: 'scale(1)',
-          },
-          '15%': {
-            transform: 'scale(1.15)',
-          },
-          '30%': {
-            transform: 'scale(1)',
-          },
-          '45%': {
-            transform: 'scale(1.1)',
-          },
-          '60%': {
-            transform: 'scale(1)',
-          },
-        },
         silkStarFloat: {
           '0%, 100%': { transform: 'translateY(0) rotate(0deg)' },
           '50%': { transform: 'translateY(-2px) rotate(3deg)' },
@@ -203,14 +164,6 @@ export default defineConfig({
           },
           '50%': {
             opacity: '0.2',
-          },
-        },
-        silkStyledTitleShimmer: {
-          '0%': {
-            backgroundPosition: '100% 0',
-          },
-          '100%': {
-            backgroundPosition: '-100% 0',
           },
         },
         silkTerminalCaretBlink: {
