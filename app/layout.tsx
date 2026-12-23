@@ -3,6 +3,7 @@ import { Metadata, Viewport } from 'next'
 import StructuredData from './components/StructuredData'
 import siteMetadata from './lib/metadata'
 import { generateOrganizationSchema, generateWebsiteSchema } from './lib/structuredData'
+import { sourceBanner } from './lib/viewSource'
 import { archivo, geistMono, sora } from './styles/fonts'
 import '../styled-system/styles.css'
 import './styles/globals.css'
@@ -29,6 +30,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 
   return (
     <html
+      // First, because attributes are written in order and this one is for reading.
+      {...{ 'data-source': sourceBanner() }}
       className={`${archivo.variable} ${sora.variable} ${geistMono.variable}`}
       data-scroll-behavior="smooth"
       lang="en"

@@ -6,6 +6,8 @@ const nextConfig = {
   env: {
     GA_DEBUG_MODE: process.env.NODE_ENV === 'development' ? 'true' : 'false',
     GA_MEASUREMENT_ID: 'G-2R4MW5X5SE',
+    // Netlify sets COMMIT_REF on every build; a local build has no commit to name.
+    NEXT_PUBLIC_COMMIT: process.env.COMMIT_REF?.slice(0, 7) ?? '',
     NEXT_PUBLIC_TERMINAL_HERO: process.env.NEXT_PUBLIC_TERMINAL_HERO ?? 'true',
     NEXT_PUBLIC_WEBMCP: process.env.NEXT_PUBLIC_WEBMCP ?? 'true',
     // Agent-driven shell exec is opt-in: a remote-exec-shaped tool should never
@@ -65,6 +67,9 @@ const nextConfig = {
   },
   output: 'standalone',
   poweredByHeader: false,
+  // The repository is public, so the devtools may as well show what is in it.
+  // Browsers fetch the maps only when their devtools are open.
+  productionBrowserSourceMaps: true,
   reactStrictMode: true,
 
   async redirects() {
