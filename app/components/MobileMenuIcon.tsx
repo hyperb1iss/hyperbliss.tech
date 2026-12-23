@@ -74,6 +74,7 @@ const MobileMenuIcon: React.FC<MobileMenuIconProps> = ({ menuOpen, toggleMenu })
       aria-expanded={menuOpen}
       aria-label="Toggle menu"
       className={`${mobileMenuIconContainerStyles} mobile-menu-icon`}
+      data-quiet={true}
       id="mobile-menu-toggle"
       onClick={(e) => {
         e.stopPropagation()

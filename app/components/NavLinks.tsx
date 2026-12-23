@@ -107,7 +107,7 @@ const NavLinks: React.FC = () => {
   }
 
   return (
-    <NavLinksContainer>
+    <NavLinksContainer data-quiet={true}>
       {NAV_ITEMS.map((item) => {
         const { href, label } = item
         const isActive = isNavItemActive(pathname, item)

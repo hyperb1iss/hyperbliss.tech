@@ -31,7 +31,6 @@
   "dependencies": {
     "feed": "6.0.0",
     "framer-motion": "^12.42.2",
-    "gl-matrix": "3.4.4",
     "gray-matter": "^4.0.3",
     "hast-util-to-string": "^3.0.1",
     "just-bash": "^3.6.0",
