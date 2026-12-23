@@ -7,7 +7,7 @@ featured: 2
 date: '2025-01-26'
 github: 'https://github.com/hyperb1iss/sibyl'
 screenshot: '/images/products/sibyl.webp'
-screenshotAlt: 'The Sibyl web workspace showing a knowledge graph of decisions and tasks connected to one project.'
+screenshotAlt: 'A Sibyl knowledge graph of tasks and decisions around one project, with a remembered debugging lesson opened beside it.'
 tags: ['Python', 'TypeScript', 'AI Agents', 'Knowledge Graph', 'SurrealDB', 'FastAPI', 'Next.js', 'MCP']
 ---
 
