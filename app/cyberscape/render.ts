@@ -1,10 +1,10 @@
 // app/cyberscape/render.ts
 //
-// Draws a scene. The solids have no colour of their own beyond a faint one:
-// each corner is lit by the lights, pulses, waves and pointer near it.
+// Draws a scene. A solid has a colour of its own, and each of its corners is
+// also lit by the lights, pulses and pointer near it, in their colours.
 
 import { drawLight, mix, rgba, type Tone, toneAt } from './palette'
-import { colorAt, type Light, linkSlack, PULSE_TAIL, type Scene, type Solid } from './scene'
+import { colorOf, type Light, linkSlack, PULSE_TAIL, type Scene, type Solid } from './scene'
 
 /** Something bright enough to light a solid. */
 interface Lamp {
@@ -52,21 +52,29 @@ function drawLinks(ctx: CanvasRenderingContext2D, scene: Scene): void {
     const { a, b, strength } = link
     if (Math.max(a.sx, b.sx) < 0 || Math.min(a.sx, b.sx) > width) continue
     if (Math.max(a.sy, b.sy) < 0 || Math.min(a.sy, b.sy) > height) continue
-    const lit = Math.max(a.heat, b.heat) * 0.5 + nearPointer(scene, (a.sx + b.sx) / 2, (a.sy + b.sy) / 2) * 0.55
+    const lit = Math.max(a.heat, b.heat) * 0.2 + nearPointer(scene, (a.sx + b.sx) / 2, (a.sy + b.sy) / 2) * 0.6
     const depth = 0.55 + ((a.depth + b.depth) / 2) * 0.45
-    const alpha = strength * linkSlack(link) * Math.min(a.life, b.life) * depth * Math.min(1, 0.24 + lit)
+    const shown = strength * linkSlack(link) * Math.min(a.life, b.life) * depth
+    const alpha = shown * Math.min(1, 0.16 + lit)
     if (alpha < 0.01) continue
-    ctx.strokeStyle = rgba(toneAt(colorAt(scene, (a.sx + b.sx) / 2, (a.depth + b.depth) / 2)), alpha)
+    const gradient = ctx.createLinearGradient(a.sx, a.sy, b.sx, b.sy)
+    gradient.addColorStop(0, rgba(toneAt(colorOf(scene, a.hue)), alpha))
+    gradient.addColorStop(1, rgba(toneAt(colorOf(scene, b.hue)), alpha))
+    ctx.strokeStyle = gradient
     ctx.lineWidth = 0.7 + depth * 0.4
     ctx.beginPath()
     ctx.moveTo(a.sx, a.sy)
     ctx.lineTo(b.sx, b.sy)
     ctx.stroke()
+    // The trail a pulse leaves is what shows the web is there
+    if (link.heat < 0.03) continue
+    ctx.strokeStyle = rgba(toneAt(colorOf(scene, link.color)), shown * link.heat * 0.8)
+    ctx.stroke()
   }
 }
 
 function drawPulses(ctx: CanvasRenderingContext2D, scene: Scene, lamps: Lamp[]): void {
-  for (const { from, to, travelled } of scene.pulses) {
+  for (const { from, to, travelled, color: hue } of scene.pulses) {
     const dx = to.sx - from.sx
     const dy = to.sy - from.sy
     const length = Math.hypot(dx, dy) || 1
@@ -74,7 +82,7 @@ function drawPulses(ctx: CanvasRenderingContext2D, scene: Scene, lamps: Lamp[]):
     const tail = Math.max(0, at - PULSE_TAIL / length)
     const x = from.sx + dx * at
     const y = from.sy + dy * at
-    const color = colorAt(scene, x)
+    const color = colorOf(scene, hue)
     const tone = toneAt(color)
     const gradient = ctx.createLinearGradient(from.sx + dx * tail, from.sy + dy * tail, x, y)
     gradient.addColorStop(0, rgba(tone, 0))
@@ -86,22 +94,22 @@ function drawPulses(ctx: CanvasRenderingContext2D, scene: Scene, lamps: Lamp[]):
     ctx.lineTo(x, y)
     ctx.stroke()
     drawLight(ctx, color, x, y, 13)
-    lamps.push({ power: 1.5, reach: 120, tone, x, y })
+    lamps.push({ power: 2, reach: 130, tone, x, y })
   }
 }
 
 function drawFreeLight(ctx: CanvasRenderingContext2D, scene: Scene, light: Light, lamps: Lamp[]): void {
-  const color = colorAt(scene, light.sx, light.depth)
+  const color = colorOf(scene, light.hue)
   const lit = Math.min(1, light.heat + nearPointer(scene, light.sx, light.sy) * 0.6)
   // Arriving lights grow as well as fade, since a faint white core looks grey
-  const radius = (7 + light.depth * 10) * (1 + lit * 0.55) * (0.35 + light.life * 0.65)
+  const radius = (5 + light.depth ** 2 * 17) * (1 + lit * 0.55) * (0.35 + light.life * 0.65)
   const inView =
     light.sx > -radius && light.sx < scene.width + radius && light.sy > -radius && light.sy < scene.height + radius
   if (inView) {
     ctx.globalAlpha = light.life * Math.min(1, 0.5 + light.depth * 0.4 + lit * 0.4)
     drawLight(ctx, color, light.sx, light.sy, radius)
   }
-  lamps.push({ power: light.life * (0.35 + lit * 0.8), reach: 95, tone: toneAt(color), x: light.sx, y: light.sy })
+  lamps.push({ power: light.life * (0.55 + lit * 0.9), reach: 110, tone: toneAt(color), x: light.sx, y: light.sy })
 }
 
 const projected = Array.from({ length: 24 }, () => ({ alpha: 0, b: 0, g: 0, r: 0, x: 0, y: 0 }))
@@ -120,9 +128,10 @@ function drawSolid(
     Math.cos(solid.turnY),
     Math.sin(solid.turnY),
   ]
-  const color = colorAt(scene, light.sx, light.depth)
+  const color = colorOf(scene, light.hue)
   const own = toneAt(color)
   const hot = mix(own, WHITE, 0.45)
+  const presence = light.life * (0.62 + light.depth * 0.38)
 
   for (let i = 0; i < frame.vertexCount; i++) {
     const [px, py, pz] = [frame.positions[i * 3], frame.positions[i * 3 + 1], frame.positions[i * 3 + 2]]
@@ -135,11 +144,11 @@ function drawSolid(
     point.x = light.sx + x * radius * near
     point.y = light.sy + y * radius * near
     // The far side of the wireframe falls away, which is what makes it read as solid
-    point.alpha = light.life * (0.3 + 0.7 * ((z + 1) / 2) ** 1.4)
+    point.alpha = presence * (0.25 + 0.75 * ((z + 1) / 2) ** 1.4)
 
-    let r = own.r * 0.42 + hot.r * light.heat * 0.75
-    let g = own.g * 0.42 + hot.g * light.heat * 0.75
-    let b = own.b * 0.42 + hot.b * light.heat * 0.75
+    let r = own.r * 0.62 + hot.r * light.heat * 0.75
+    let g = own.g * 0.62 + hot.g * light.heat * 0.75
+    let b = own.b * 0.62 + hot.b * light.heat * 0.75
     for (const lamp of lamps) {
       const dx = lamp.x - point.x
       const dy = lamp.y - point.y
@@ -163,7 +172,7 @@ function drawSolid(
   }
 
   // A wide faint pass under the crisp one is the glow
-  const glow = light.life * (0.1 + light.heat * 0.22)
+  const glow = presence * (0.1 + light.heat * 0.22)
   ctx.strokeStyle = rgba(own, 1)
   ctx.lineWidth = 5
   const whole = new Path2D()
@@ -182,7 +191,7 @@ function drawSolid(
   ctx.globalAlpha = glow
   ctx.stroke(whole)
 
-  ctx.lineWidth = 1.2
+  ctx.lineWidth = 0.9 + light.depth * 0.8
   for (let i = 0; i < frame.edges.length; i++) {
     const weight = frame.edgeWeights[i]
     if (weight < 0.02) continue
@@ -205,7 +214,8 @@ function drawSolid(
 
 function drawWaves(ctx: CanvasRenderingContext2D, scene: Scene): void {
   for (const wave of scene.waves) {
-    const tone = toneAt(colorAt(scene, wave.x))
+    const color = colorOf(scene, wave.color)
+    const tone = toneAt(color)
     const fade = (1 - wave.age) ** 1.6
     ctx.strokeStyle = rgba(mix(tone, WHITE, 0.35), 1)
     for (const [behind, alpha, thickness] of [
@@ -223,7 +233,7 @@ function drawWaves(ctx: CanvasRenderingContext2D, scene: Scene): void {
     // The flash closes up rather than fading: a white core at low alpha turns grey
     const flash = Math.max(0, 1 - wave.age * 3.5)
     ctx.globalAlpha = 1
-    if (flash > 0) drawLight(ctx, colorAt(scene, wave.x), wave.x, wave.y, 46 * flash)
+    if (flash > 0) drawLight(ctx, color, wave.x, wave.y, 46 * flash)
   }
 }
 
@@ -242,7 +252,8 @@ export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene, quiet: HT
   if (scene.pointer.over) {
     lamps.push({ power: 1, reach: POINTER_REACH, tone: POINTER_TONE, x: scene.pointer.x, y: scene.pointer.y })
   }
-  for (const light of scene.lights) if (light.solid) drawSolid(ctx, scene, light, light.solid, lamps)
+  const farFirst = scene.lights.filter((light) => light.solid).sort((a, b) => a.depth - b.depth)
+  for (const light of farFirst) if (light.solid) drawSolid(ctx, scene, light, light.solid, lamps)
   drawWaves(ctx, scene)
 
   if (quiet) {

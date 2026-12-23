@@ -13,7 +13,7 @@ The implementation combines Next.js and React with Panda CSS and Framer Motion. 
 
 ## A world drawn in particles
 
-CyberScape gives the header its moving backdrop. Small lights drift across a Canvas 2D surface and link to their neighbors in a mesh whose lines never cross. Pulses of light run along those links. When one reaches a wireframe solid, the solid lights up and reshapes itself into the next one along a continuous path from tetrahedron to dodecahedron. Lights lean toward your pointer, and a click sends a wave through the whole band.
+CyberScape gives the header its moving backdrop. Small lights drift across a Canvas 2D surface and link to their neighbors in a mesh whose lines never cross. Pulses of light run along those links. Wireframe solids wander through the field and bounce off each other. When a pulse reaches one, it lights up and reshapes itself into the next one along a continuous path from tetrahedron to dodecahedron. Lights lean toward your pointer, and a click sends a wave through the whole band.
 
 Under the animation, the simulation runs on real time instead of frames, so it moves the same way on any display. It slows down when nobody is interacting, keeps clear space around the logo and navigation, and lowers its own resolution if a device can't keep up. Visitors who ask their system for reduced motion get a single still frame.
 

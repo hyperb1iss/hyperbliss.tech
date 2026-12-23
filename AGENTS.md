@@ -15,12 +15,14 @@ Panda CSS (zero-runtime CSS-in-JS), Canvas2D. Exact versions live in `package.js
 
 ### CyberScape 2.0
 
-- A field of lights joined by a mesh whose links never cross, drawn in Canvas2D
-  with no 3D library
-- Pulses of light travel the links; one that reaches a wireframe solid lights it
-  and turns it into its neighbour (the five Platonic solids and the
-  cuboctahedron, on one continuous path)
-- Colour comes from position, cyan by the logo to pink by the nav, and drifts
+- A field of lights joined by loose links that never cross, drawn in Canvas2D
+  with no 3D library. The links stay faint until light runs along them
+- Wireframe solids roam the whole band, pass in front of and behind each other,
+  and bounce when they meet. A pulse that reaches one lights it and turns it into
+  its neighbour (the five Platonic solids and the cuboctahedron, on one
+  continuous path)
+- Every light and solid has its own place on the cyan, purple, pink loop, so all
+  three colours are always on screen together
 - Elements marked `data-quiet` (logo, nav, menu button) keep calm space around
   them
 - Hover, click, and nav links all move light; a rare glitch crosses the band

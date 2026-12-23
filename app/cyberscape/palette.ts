@@ -1,8 +1,7 @@
 // app/cyberscape/palette.ts
 //
 // SilkCircuit as one loop of colour, in the order the logo runs it: cyan, purple,
-// pink, and back again. Everything CyberScape draws takes its colour
-// from a position on this loop, so neighbours always agree.
+// pink, and back again. A colour is a position on this loop, from 0 to 1.
 
 export interface Tone {
   r: number
@@ -34,6 +33,12 @@ const TONES: readonly Tone[] = Array.from({ length: TONE_COUNT }, (_, i) => {
 })
 
 const wrapIndex = (at: number) => ((Math.floor(at * TONE_COUNT) % TONE_COUNT) + TONE_COUNT) % TONE_COUNT
+
+/**
+ * Lingers on cyan and pink and hurries through the purple between them, which
+ * the loop passes twice. Without it half of everything would be purple.
+ */
+export const dwell = (at: number) => at - (0.75 / (4 * Math.PI)) * Math.sin(4 * Math.PI * at)
 
 /** The colour at a point on the loop. 0 is cyan, 0.5 is pink, 1 is cyan again. */
 export const toneAt = (at: number): Tone => TONES[wrapIndex(at)]

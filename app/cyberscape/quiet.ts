@@ -8,7 +8,6 @@ import type { Band } from './scene'
 /** The mask is only ever soft shapes, so a quarter of the size is plenty. */
 const MASK_SCALE = 0.25
 const FEATHER = 16
-const GAP = 14
 
 /** Measures the band and the words in it, relative to the nav's top left corner. */
 export function measureBand(nav: HTMLElement): Band {
@@ -18,13 +17,7 @@ export function measureBand(nav: HTMLElement): Band {
     .filter((rect) => rect.width > 0 && rect.height > 0)
     .map((rect) => ({ height: rect.height, left: rect.left - left, top: rect.top - top, width: rect.width }))
 
-  let openLeft = 0
-  let openRight = width
-  for (const zone of zones) {
-    if (zone.left + zone.width / 2 < width / 2) openLeft = Math.max(openLeft, zone.left + zone.width + GAP)
-    else openRight = Math.min(openRight, zone.left - GAP)
-  }
-  return { height, openLeft, openRight, width, zones }
+  return { height, width, zones }
 }
 
 /** A soft-edged stencil of the quiet zones, for erasing what sits behind them. */

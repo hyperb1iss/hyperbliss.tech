@@ -104,6 +104,10 @@ export const initializeCyberScape = (
     const x = event.clientX - rect.left
     const y = event.clientY - rect.top
     const over = x >= 0 && x <= rect.width && y >= 0 && y <= rect.height
+    if (over && scene.pointer.over) {
+      scene.pointer.flickX += x - scene.pointer.x
+      scene.pointer.flickY += y - scene.pointer.y
+    }
     scene.pointer.over = over
     if (!over) return
     scene.pointer.x = x

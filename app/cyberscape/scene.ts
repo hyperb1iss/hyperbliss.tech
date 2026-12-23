@@ -4,6 +4,7 @@
 // the whole thing can be stepped in a test. Distances are CSS pixels, times are
 // seconds, and every rate is per second, so 30Hz and 120Hz land in the same place.
 
+import { dwell } from './palette'
 import { createSolidFrame, LAST_SOLID, type SolidFrame, shapeSolid } from './solids'
 
 export interface Light {
@@ -12,6 +13,8 @@ export interface Light {
   y: number
   /** 0 is far away, 1 is close. Drives size, brightness, speed and parallax. */
   depth: number
+  /** Its own place on the colour loop. See `colorOf`. */
+  hue: number
   /** Leftover push from a shockwave, in pixels per second. */
   pushX: number
   pushY: number
@@ -30,8 +33,11 @@ export interface Light {
 }
 
 export interface Solid {
-  /** Where it rests across the open part of the band (0 to 1), and how it bobs. */
-  slot: number
+  /** Which way it is crossing the band, and how fast it is going right now. */
+  direction: 1 | -1
+  speed: number
+  /** Its own rhythm for swinging nearer and further, and up and down. */
+  swing: number
   phase: number
   size: number
   radius: number
@@ -53,6 +59,9 @@ export interface Link {
   b: Light
   strength: number
   wanted: boolean
+  /** What is left of the last pulse to run along it, and that pulse's colour. */
+  heat: number
+  color: number
 }
 
 export interface Pulse {
@@ -61,6 +70,8 @@ export interface Pulse {
   link: Link
   travelled: number
   hops: number
+  /** The colour of the light that sent it, which it keeps all the way. */
+  color: number
 }
 
 export interface Wave {
@@ -69,6 +80,7 @@ export interface Wave {
   age: number
   radius: number
   reach: number
+  color: number
 }
 
 /** An area with words in it, in band pixels. Lights flow around it. */
@@ -83,6 +95,9 @@ export interface Pointer {
   over: boolean
   x: number
   y: number
+  /** How far it has moved since the last step, for batting solids around. */
+  flickX: number
+  flickY: number
 }
 
 export interface Magnet {
@@ -97,9 +112,6 @@ export interface Magnet {
 export interface Band {
   width: number
   height: number
-  /** The stretch the solids live in, clear of the logo and the nav. */
-  openLeft: number
-  openRight: number
   zones: readonly Zone[]
 }
 
@@ -123,7 +135,7 @@ export interface Scene extends Band {
   nextId: number
 }
 
-const LINK_REACH = 124
+const LINK_REACH = 150
 export const PULSE_TAIL = 34
 const PULSE_SPEED = 190
 const PULSE_HOPS = 7
@@ -131,45 +143,34 @@ const MAX_PULSES = 12
 
 const MARGIN_X = 90
 const MARGIN_Y = 34
-const PIXELS_PER_LIGHT = 3900
-const PERSONAL_SPACE = 62
+const PIXELS_PER_LIGHT = 5400
+const PERSONAL_SPACE = 72
+/** Lights further apart in depth than this are never linked, which leaves gaps in the web. */
+const LINK_DEPTH = 0.42
 /** The least room lights leave around words. Nearer ones leave more, so they never line up. */
 const ZONE_MARGIN = 8
 
-const CALM = 0.45
-const CALM_AFTER = 12
+const CALM = 0.65
+const CALM_AFTER = 20
 const CHANGE_SECONDS = 2.4
-/** Colour travels from cyan to pink in this many seconds. */
+/** Each light travels from cyan to pink in this many seconds. */
 const COLOR_JOURNEY = 20
 const WAVE_SECONDS = 1.5
 const IGNITION_SECONDS = 1.1
 const MAX_ID = 1 << 20
 
-/** Where the solids sit and how big they are, picked so no two neighbours match. */
-const SOLID_LAYOUTS: Record<number, readonly { slot: number; size: number; start: number }[]> = {
-  1: [{ size: 25, slot: 0.5, start: 2 }],
-  3: [
-    { size: 27, slot: 0.12, start: 4 },
-    { size: 38, slot: 0.5, start: 2 },
-    { size: 21, slot: 0.88, start: 1 },
-  ],
-  4: [
-    { size: 24, slot: 0.07, start: 1 },
-    { size: 39, slot: 0.34, start: 5 },
-    { size: 20, slot: 0.63, start: 0 },
-    { size: 32, slot: 0.93, start: 3 },
-  ],
-  6: [
-    { size: 24, slot: 0.04, start: 1 },
-    { size: 39, slot: 0.22, start: 5 },
-    { size: 20, slot: 0.4, start: 0 },
-    { size: 34, slot: 0.6, start: 3 },
-    { size: 23, slot: 0.79, start: 4 },
-    { size: 37, slot: 0.96, start: 2 },
-  ],
-}
+/** Mixed so no two neighbours match. A band shows as many of these as it has room for. */
+const SOLIDS = [
+  { size: 40, start: 5 },
+  { size: 24, start: 1 },
+  { size: 34, start: 3 },
+  { size: 21, start: 0 },
+  { size: 38, start: 2 },
+  { size: 27, start: 4 },
+  { size: 31, start: 1 },
+] as const
 
-const solidLayout = (open: number) => SOLID_LAYOUTS[open < 420 ? 1 : open < 700 ? 3 : open < 1300 ? 4 : 6]
+const solidCount = (width: number) => (width < 600 ? 2 : width < 1100 ? 3 : width < 1900 ? 5 : 7)
 
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))
@@ -178,11 +179,16 @@ const settle = (dt: number, seconds: number) => 1 - Math.exp(-dt / seconds)
 
 const linkKey = (a: Light, b: Light) => (a.id < b.id ? a.id * MAX_ID + b.id : b.id * MAX_ID + a.id)
 
-/** Where a point in the band sits on the colour loop: cyan by the logo, pink by the nav, drifting. */
-export const colorAt = (scene: Scene, x: number, depth = 0.5) =>
-  (x / scene.width) * 0.48 - 0.05 + scene.clock / (COLOR_JOURNEY * 2) + (depth - 0.5) * 0.06
+/** Steps of the golden ratio: consecutive colours land far apart, and any run of them is balanced. */
+const hueFor = (id: number) => (id * 0.618034) % 1
 
-export function createScene({ width, height, openLeft, openRight, zones }: Band): Scene {
+/**
+ * A light's colour now, as a position on the loop. They all drift, each from its
+ * own start, so the mix on screen never leans toward one colour.
+ */
+export const colorOf = (scene: Scene, hue: number) => dwell(hue + scene.clock / (COLOR_JOURNEY * 2))
+
+export function createScene({ width, height, zones }: Band): Scene {
   const scene: Scene = {
     cameraX: 0,
     cameraY: 0,
@@ -195,9 +201,7 @@ export function createScene({ width, height, openLeft, openRight, zones }: Band)
     links: new Map(),
     magnet: { halfWidth: 0, strength: 0, target: 0, x: 0, y: 0 },
     nextId: 1,
-    openLeft,
-    openRight,
-    pointer: { over: false, x: 0, y: 0 },
+    pointer: { flickX: 0, flickY: 0, over: false, x: 0, y: 0 },
     pulses: [],
     scroll: 0,
     untilPulse: IGNITION_SECONDS + 0.4,
@@ -212,11 +216,13 @@ export function createScene({ width, height, openLeft, openRight, zones }: Band)
 }
 
 function addLight(scene: Scene, x: number, y: number, depth: number): Light {
+  const id = scene.nextId++
   const light: Light = {
     delay: 0,
     depth,
     heat: 0,
-    id: scene.nextId++,
+    hue: hueFor(id),
+    id,
     leaving: false,
     life: 0,
     pushX: 0,
@@ -228,16 +234,6 @@ function addLight(scene: Scene, x: number, y: number, depth: number): Light {
   }
   scene.lights.push(light)
   return light
-}
-
-const solidHome = (scene: Scene, solid: Solid) => {
-  const inset = Math.min(solid.radius + 6, (scene.openRight - scene.openLeft) / 2)
-  const left = scene.openLeft + inset
-  const right = scene.openRight - inset
-  return {
-    x: left + (right - left) * solid.slot + Math.sin(scene.clock * 0.13 + solid.phase) * 16,
-    y: scene.height / 2 + Math.sin(scene.clock * 0.21 + solid.phase * 1.7) * Math.min(9, scene.height * 0.07),
-  }
 }
 
 /** A new free light in whichever of a few random spots has the most room around it. */
@@ -255,30 +251,30 @@ function scatter(scene: Scene): Light {
 
 /** Brings the number of lights and solids in line with the size of the band. */
 export function populate(scene: Scene): void {
-  const layout = solidLayout(scene.openRight - scene.openLeft)
   const solids = scene.lights.filter((light) => light.solid && !light.leaving)
-  if (solids.length !== layout.length) {
-    for (const light of solids) light.leaving = true
-    layout.forEach(({ slot, size, start }, i) => {
-      const solid: Solid = {
-        at: start,
-        changing: 1,
-        frame: shapeSolid(start, createSolidFrame()),
-        from: start,
-        heading: start === LAST_SOLID ? -1 : 1,
-        patience: 6 + i * 2.3,
-        phase: i * 2.1,
-        radius: size,
-        sinceChange: 0,
-        size,
-        slot,
-        to: start,
-        turnX: i * 1.3,
-        turnY: i * 0.8,
-      }
-      const home = solidHome(scene, solid)
-      addLight(scene, home.x, home.y, 0.62).solid = solid
-    })
+  const room = solidCount(scene.width)
+  for (let i = room; i < solids.length; i++) solids[i].leaving = true
+  for (let i = solids.length; i < room; i++) {
+    const { size, start } = SOLIDS[i]
+    const x = ((i * 0.618034 + 0.42) % 1) * scene.width
+    addLight(scene, x, scene.height / 2, 0.5).solid = {
+      at: start,
+      changing: 1,
+      direction: i % 2 === 0 ? 1 : -1,
+      frame: shapeSolid(start, createSolidFrame()),
+      from: start,
+      heading: start === LAST_SOLID ? -1 : 1,
+      patience: 6 + i * 2.3,
+      phase: i * 2.4,
+      radius: size,
+      sinceChange: 0,
+      size,
+      speed: 0,
+      swing: 0.2 + ((i * 0.37) % 1) * 0.14,
+      to: start,
+      turnX: i * 1.3,
+      turnY: i * 0.8,
+    }
   }
 
   const area = (scene.width + MARGIN_X * 2) * (scene.height + MARGIN_Y * 2)
@@ -303,7 +299,7 @@ export function resizeScene(scene: Scene, band: Band): void {
 export function strike(scene: Scene, x: number, y: number): void {
   if (scene.waves.length >= 3) scene.waves.shift()
   const reach = Math.max(x, scene.width - x) + 60
-  scene.waves.push({ age: 0, radius: 0, reach, x, y })
+  scene.waves.push({ age: 0, color: hueFor(scene.nextId++), radius: 0, reach, x, y })
   scene.idleFor = 0
 }
 
@@ -319,17 +315,36 @@ export function changeSolid(solid: Solid): void {
 }
 
 function moveSolid(scene: Scene, light: Light, solid: Solid, dt: number, moving: number): void {
-  const target = solid.size * clamp(scene.height / 110, 0.85, 1.45)
-  solid.radius += (target - solid.radius) * settle(dt, 0.25)
+  // Swinging nearer and further lets them pass in front of and behind each other
+  light.depth = 0.5 + 0.45 * Math.sin(scene.clock * solid.swing + solid.phase)
+  const size = solid.size * (0.6 + light.depth * 0.7) * clamp(scene.height / 110, 0.85, 1.5)
+  solid.radius += (size - solid.radius) * settle(dt, 0.25)
 
-  const home = solidHome(scene, solid)
-  const pull = settle(dt, 0.7)
-  light.x += (home.x - light.x) * pull + light.pushX * dt * 0.25
-  light.y += (home.y - light.y) * pull + light.pushY * dt * 0.1
+  const { pointer } = scene
+  if (pointer.over && Math.hypot(pointer.x - light.sx, pointer.y - light.sy) < solid.radius + 24) {
+    light.pushX = clamp(light.pushX + pointer.flickX * 5, -320, 320)
+    light.pushY = clamp(light.pushY + pointer.flickY * 3, -140, 140)
+    if (Math.abs(pointer.flickX) > 2) solid.direction = pointer.flickX > 0 ? 1 : -1
+  }
 
-  const spin = moving * (1 + light.heat * 2.2)
-  solid.turnY += 0.32 * spin
-  solid.turnX += 0.17 * spin
+  // Nobody can see one behind the logo or the nav, so it does not dawdle there
+  const hidden = scene.zones.some(({ left, width }) => light.x > left && light.x < left + width)
+  const cruise = (hidden ? 90 : 20 + light.depth * 26) * solid.direction
+  solid.speed += (cruise - solid.speed) * settle(dt, 0.9)
+  light.x += solid.speed * moving + light.pushX * dt
+  const sway = Math.max(6, scene.height / 2 - solid.radius * 0.7)
+  const y = scene.height / 2 + Math.sin(scene.clock * solid.swing * 1.8 + solid.phase * 2.1) * sway
+  light.y += (y - light.y) * settle(dt, 0.9) + light.pushY * dt
+
+  const edge = solid.radius + 24
+  if (light.x < -edge || light.x > scene.width + edge) {
+    light.x = light.x < 0 ? scene.width + edge : -edge
+    light.life = 0
+  }
+
+  const spin = moving * (1 + light.heat * 2.2 + Math.hypot(light.pushX, light.pushY) / 45)
+  solid.turnY += 0.42 * spin * solid.direction
+  solid.turnX += (0.14 + solid.swing * 0.5) * spin
 
   solid.sinceChange += moving
   if (solid.changing < 1) {
@@ -344,10 +359,10 @@ function moveSolid(scene: Scene, light: Light, solid: Solid, dt: number, moving:
 
 function moveFree(scene: Scene, light: Light, dt: number, moving: number): void {
   // One slow current carries the whole field, left to right, so nothing jitters
-  const pace = 0.55 + light.depth * 0.75
+  const pace = 0.4 + light.depth * 1.5
   const t = scene.clock
-  const flowX = 7 + 6 * Math.sin(light.y / 40 + t * 0.31 + light.x / 260)
-  const flowY = 4 * Math.sin(light.x / 180 - t * 0.27) + 3 * Math.cos(light.x / 73 + t * 0.19)
+  const flowX = 10 + 8 * Math.sin(light.y / 40 + t * 0.31 + light.x / 260)
+  const flowY = 6 * Math.sin(light.x / 180 - t * 0.27) + 4 * Math.cos(light.x / 73 + t * 0.19)
   light.x += flowX * pace * moving + light.pushX * dt
   light.y += flowY * pace * moving + light.pushY * dt
 
@@ -393,6 +408,28 @@ function lean(light: Light, x: number, y: number, reach: number, rest: number, b
   return near
 }
 
+/** Solids that meet at about the same depth bounce: both light up, change, and turn back. */
+function bump(a: Light, solidA: Solid, b: Light, solidB: Solid): void {
+  if (Math.abs(a.depth - b.depth) > 0.3) return
+  const dx = b.x - a.x
+  const dy = b.y - a.y
+  const distance = Math.hypot(dx, dy)
+  if (distance === 0 || distance > (solidA.radius + solidB.radius) * 0.9) return
+  const toB = dx < 0 ? -1 : 1
+  if (solidA.direction !== toB && solidB.direction === toB) return
+  solidA.direction = toB === 1 ? -1 : 1
+  solidB.direction = toB
+  for (const [light, solid, way] of [
+    [a, solidA, -1],
+    [b, solidB, 1],
+  ] as const) {
+    light.pushX += (dx / distance) * 60 * way
+    light.pushY += (dy / distance) * 40 * way
+    light.heat = 1
+    changeSolid(solid)
+  }
+}
+
 /** Keeps lights from bunching up, and out of the space a solid turns in. */
 function spreadOut(scene: Scene, dt: number): void {
   const { lights } = scene
@@ -400,7 +437,10 @@ function spreadOut(scene: Scene, dt: number): void {
     const a = lights[i]
     for (let j = i + 1; j < lights.length; j++) {
       const b = lights[j]
-      if (a.solid && b.solid) continue
+      if (a.solid && b.solid) {
+        bump(a, a.solid, b, b.solid)
+        continue
+      }
       const room = Math.max(a.solid ? a.solid.radius + 18 : 0, b.solid ? b.solid.radius + 18 : 0, PERSONAL_SPACE)
       const dx = b.x - a.x
       const dy = b.y - a.y
@@ -435,6 +475,7 @@ function linkUp(scene: Scene, dt: number): void {
     for (let j = i + 1; j < lights.length; j++) {
       const b = lights[j]
       if (b.leaving || b.life < 0.05 || (a.solid && b.solid)) continue
+      if (!a.solid && !b.solid && Math.abs(a.depth - b.depth) > LINK_DEPTH) continue
       const dx = b.sx - a.sx
       const dy = b.sy - a.sy
       const reach = LINK_REACH * LINK_REACH
@@ -454,14 +495,16 @@ function linkUp(scene: Scene, dt: number): void {
       const key = linkKey(a, b)
       const link = links.get(key)
       if (link) link.wanted = true
-      else links.set(key, { a, b, strength: 0, wanted: true })
+      else links.set(key, { a, b, color: 0, heat: 0, strength: 0, wanted: true })
     }
   }
 
   const rise = settle(dt, 0.45)
   const fall = settle(dt, 0.25)
+  const cooling = Math.exp(-dt / 0.7)
   for (const [key, link] of links) {
     link.strength += ((link.wanted ? 1 : 0) - link.strength) * (link.wanted ? rise : fall)
+    link.heat *= cooling
     const stretched = Math.hypot(link.b.sx - link.a.sx, link.b.sy - link.a.sy) > LINK_REACH * 1.6
     if (stretched || (!link.wanted && link.strength < 0.02)) links.delete(key)
   }
@@ -485,10 +528,10 @@ function wayOnward(scene: Scene, from: Light, cameFrom?: Light): Link | undefine
   return ways[Math.floor(Math.random() * ways.length)]
 }
 
-function sendPulse(scene: Scene, from: Light, hops: number, cameFrom?: Light): void {
+function sendPulse(scene: Scene, from: Light, hops: number, color: number, cameFrom?: Light): void {
   const link = wayOnward(scene, from, cameFrom)
   if (!link || scene.pulses.length >= MAX_PULSES) return
-  scene.pulses.push({ from, hops, link, to: link.a === from ? link.b : link.a, travelled: 0 })
+  scene.pulses.push({ color, from, hops, link, to: link.a === from ? link.b : link.a, travelled: 0 })
 }
 
 function nearestLight(scene: Scene, x: number, y: number): Light | undefined {
@@ -509,13 +552,13 @@ function movePulses(scene: Scene, dt: number, moving: number): void {
   scene.untilPulse -= moving
   if (scene.untilPulse <= 0) {
     const { pointer } = scene
-    scene.untilPulse = pointer.over ? 0.4 : 0.6 + Math.random() * 0.6
+    scene.untilPulse = pointer.over ? 0.35 : 0.35 + Math.random() * 0.5
     const from = pointer.over
       ? nearestLight(scene, pointer.x, pointer.y)
       : nearestLight(scene, Math.random() * scene.width, Math.random() * scene.height)
     if (from) {
       from.heat = 1
-      sendPulse(scene, from, PULSE_HOPS)
+      sendPulse(scene, from, PULSE_HOPS, from.hue)
     }
   }
 
@@ -527,12 +570,14 @@ function movePulses(scene: Scene, dt: number, moving: number): void {
       scene.pulses.splice(i, 1)
       continue
     }
+    pulse.link.heat = 1
+    pulse.link.color = pulse.color
     if (pulse.travelled < length) continue
     scene.pulses.splice(i, 1)
     pulse.to.heat = 1
     // A pulse that reaches a solid is spent on it: the solid lights up and changes
     if (pulse.to.solid) changeSolid(pulse.to.solid)
-    else if (pulse.hops > 1) sendPulse(scene, pulse.to, pulse.hops - 1, pulse.from)
+    else if (pulse.hops > 1) sendPulse(scene, pulse.to, pulse.hops - 1, pulse.color, pulse.from)
   }
 }
 
@@ -557,7 +602,10 @@ function moveWaves(scene: Scene, dt: number): void {
         light.pushX += (dx / distance) * 130 * power
         light.pushY += (dy / distance) * 70 * power
       }
-      if (light.solid) changeSolid(light.solid)
+      if (light.solid) {
+        light.solid.direction = dx < 0 ? -1 : 1
+        changeSolid(light.solid)
+      }
     }
   }
 }
@@ -598,6 +646,8 @@ export function stepScene(scene: Scene, seconds: number): void {
     else moveFree(scene, light, dt, moving)
   }
   spreadOut(scene, dt)
+  pointer.flickX = 0
+  pointer.flickY = 0
 
   // Near things slide further than far ones when the camera or the page moves
   for (const light of scene.lights) {

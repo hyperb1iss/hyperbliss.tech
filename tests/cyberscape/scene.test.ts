@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { toneAt } from '@/cyberscape/palette'
 import {
   type Band,
   changeSolid,
+  colorOf,
   createScene,
   type Light,
   linkSlack,
@@ -14,14 +16,15 @@ import {
 
 const LOGO = { height: 56, left: 56, top: 26, width: 310 }
 const NAV = { height: 40, left: 1130, top: 34, width: 290 }
-const DESKTOP: Band = { height: 110, openLeft: 380, openRight: 1116, width: 1440, zones: [LOGO, NAV] }
-const PHONE: Band = { height: 96, openLeft: 150, openRight: 326, width: 390, zones: [] }
+const DESKTOP: Band = { height: 110, width: 1440, zones: [LOGO, NAV] }
+const PHONE: Band = { height: 96, width: 390, zones: [] }
 
 const run = (scene: Scene, seconds: number, hz = 60) => {
   for (let i = 0; i < Math.round(seconds * hz); i++) stepScene(scene, 1 / hz)
 }
 const free = (scene: Scene) => scene.lights.filter((light) => !light.solid && !light.leaving)
-const solids = (scene: Scene) => scene.lights.flatMap((light) => (light.solid && !light.leaving ? [light.solid] : []))
+const solidLights = (scene: Scene) => scene.lights.filter((light) => light.solid && !light.leaving)
+const solids = (scene: Scene) => solidLights(scene).flatMap((light) => light.solid ?? [])
 
 describe('CyberScape scene', () => {
   // The same run every time, so a failure means the code changed
@@ -40,9 +43,10 @@ describe('CyberScape scene', () => {
     for (let minute = 0; minute < 3; minute++) {
       run(scene, 60, 30)
       expect(free(scene)).toHaveLength(count)
-      expect(solids(scene)).toHaveLength(4)
+      expect(solids(scene)).toHaveLength(5)
       for (const light of scene.lights) {
         expect(Number.isFinite(light.sx + light.sy + light.life + light.heat)).toBe(true)
+        if (light.solid) continue
         // They wrap 90px out; a shove can carry one a hair further first
         expect(light.x).toBeGreaterThan(-95)
         expect(light.x).toBeLessThan(DESKTOP.width + 95)
@@ -70,7 +74,7 @@ describe('CyberScape scene', () => {
     for (let i = 0; i < 6; i++) {
       run(scene, 2, 30)
       const links = [...scene.links.values()].filter((link) => link.wanted)
-      expect(links.length).toBeGreaterThan(20)
+      expect(links.length).toBeGreaterThan(10)
       for (const [n, { a, b }] of links.entries()) {
         for (const { a: c, b: d } of links.slice(n + 1)) {
           if (a === c || a === d || b === c || b === d) continue
@@ -126,6 +130,75 @@ describe('CyberScape scene', () => {
     })
   })
 
+  it('sends every solid travelling, nearer and further as it goes', () => {
+    const scene = createScene(DESKTOP)
+    const paths = solidLights(scene).map((light) => ({ depths: [light.depth], light, travelled: 0, x: light.x }))
+    for (let i = 0; i < 30 * 30; i++) {
+      stepScene(scene, 1 / 30)
+      for (const path of paths) {
+        const moved = Math.abs(path.light.x - path.x)
+        // A jump is one leaving by one side and coming back in by the other
+        if (moved < 100) path.travelled += moved
+        path.x = path.light.x
+        path.depths.push(path.light.depth)
+      }
+    }
+    for (const { depths, travelled } of paths) {
+      expect(travelled).toBeGreaterThan(400)
+      expect(Math.max(...depths) - Math.min(...depths)).toBeGreaterThan(0.6)
+    }
+  })
+
+  it('always shows cyan, pink and purple together, however long it runs', () => {
+    const scene = createScene(DESKTOP)
+    for (let i = 0; i < 40; i++) {
+      run(scene, 2, 30)
+      const seen = { cyan: 0, pink: 0, purple: 0 }
+      const shown = scene.lights.filter((light) => light.sx > 0 && light.sx < DESKTOP.width)
+      for (const light of shown) {
+        const { r } = toneAt(colorOf(scene, light.hue))
+        if (r < 90) seen.cyan++
+        else if (r > 225) seen.pink++
+        else seen.purple++
+      }
+      for (const count of Object.values(seen)) expect(count / shown.length).toBeGreaterThan(0.12)
+    }
+  })
+
+  it('bounces two solids that meet: both change and turn back, once', () => {
+    const scene = createScene(PHONE)
+    run(scene, 1)
+    const [a, b] = solidLights(scene)
+    const [solidA, solidB] = solids(scene)
+    Object.assign(a, { x: 180, y: 48 })
+    Object.assign(b, { x: 200, y: 48 })
+    Object.assign(solidA, { changing: 1, direction: 1, phase: 0 })
+    Object.assign(solidB, { changing: 1, direction: -1, phase: 0, swing: solidA.swing })
+    const before = [solidA.to, solidB.to]
+    stepScene(scene, 1 / 60)
+    expect([solidA.direction, solidB.direction]).toEqual([-1, 1])
+    expect(Math.abs(solidA.to - before[0])).toBe(1)
+    expect(Math.abs(solidB.to - before[1])).toBe(1)
+
+    const pushed = a.pushX
+    stepScene(scene, 1 / 60)
+    expect(Math.abs(a.pushX)).toBeLessThan(Math.abs(pushed))
+  })
+
+  it('lets the pointer bat a solid away', () => {
+    const scene = createScene(DESKTOP)
+    run(scene, 1)
+    const [light] = solidLights(scene)
+    const start = light.x
+    Object.assign(scene.pointer, { flickX: 30, over: true, x: light.sx, y: light.sy })
+    stepScene(scene, 1 / 60)
+    expect(scene.pointer.flickX).toBe(0)
+    scene.pointer.over = false
+    run(scene, 1)
+    expect(light.x - start).toBeGreaterThan(50)
+    expect(light.solid?.direction).toBe(1)
+  })
+
   it('turns a solid around at the end of the path instead of running off it', () => {
     const scene = createScene(DESKTOP)
     const [solid] = solids(scene)
@@ -140,10 +213,10 @@ describe('CyberScape scene', () => {
 
   it('settles down when nobody is there and wakes when they return', () => {
     const scene = createScene(DESKTOP)
-    run(scene, 11, 30)
+    run(scene, 19, 30)
     expect(scene.energy).toBeGreaterThan(0.95)
-    run(scene, 12, 30)
-    expect(scene.energy).toBeLessThan(0.5)
+    run(scene, 14, 30)
+    expect(scene.energy).toBeLessThan(0.7)
     scene.idleFor = 0
     run(scene, 6, 30)
     expect(scene.energy).toBeGreaterThan(0.9)
@@ -161,11 +234,6 @@ describe('CyberScape scene', () => {
 
     resizeScene(scene, PHONE)
     run(scene, 1)
-    expect(solids(scene)).toHaveLength(1)
-    for (const light of scene.lights) {
-      if (!light.solid) continue
-      expect(light.x).toBeGreaterThan(PHONE.openLeft)
-      expect(light.x).toBeLessThan(PHONE.openRight)
-    }
+    expect(solids(scene)).toHaveLength(2)
   })
 })

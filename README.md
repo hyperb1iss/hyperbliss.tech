@@ -90,7 +90,8 @@ styled-system/        Panda CSS generated styles
 
 The header isn't just a gradient. It's a custom light field with roots in the
 8-bit demoscene: Canvas2D and a little hand-written 3D math, no libraries.
-Lights drift and link into a mesh that never crosses itself. Pulses run along
+Lights drift and link into loose constellations that never cross, while
+wireframe solids wander through them and bounce off each other. Pulses run along
 the links, and when one reaches a wireframe solid, the solid lights up and
 morphs into the next: tetrahedron, octahedron, icosahedron, cuboctahedron, cube,
 dodecahedron, and back. Click anywhere in the band to send a wave through it.
