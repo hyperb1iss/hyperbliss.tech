@@ -6,7 +6,7 @@ import { COMMIT } from '@/lib/build'
 import { BASE_URL } from '@/lib/company'
 import type { Broadcast } from '@/lib/terminal/types'
 import { styled } from '../../../../styled-system/jsx'
-import HyperCube from '../HyperCube'
+import CometMark from '../CometMark'
 import { engine, framework, gpu, heap, megabytes, platform, sessionAge } from '../machine'
 import { registry } from '../registry'
 import type { TerminalContext } from '../types'
@@ -146,7 +146,7 @@ registry.register({
   name: 'neofetch',
   run: (_args, ctx) => (
     <Wrap>
-      <HyperCube />
+      <CometMark />
       <Panel>
         <Host>
           guest<span>@</span>

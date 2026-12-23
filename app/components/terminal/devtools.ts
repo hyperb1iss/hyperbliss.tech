@@ -3,8 +3,8 @@
 // as the console on the page.
 
 import { COMMIT, SOURCE_URL } from '@/lib/build'
+import { cometRows, cometText, createComet, lightColor, sweepAt } from '@/lib/comet'
 import { BASE_URL, TAGLINE } from '@/lib/company'
-import { hypercube, hypercubeText } from '@/lib/hypercube'
 import { activate } from '@/lib/hyperspace'
 import type { ContentKind, Manifest } from '@/lib/terminal/types'
 import { ledCells, ledLines, ledText } from './led'
@@ -16,10 +16,8 @@ import type { AgentTool } from './webmcp'
 // The devtools console styles text with a slice of CSS that allows data: URLs
 // as backgrounds, and an SVG in one keeps animating there.
 
-const STOPS = ['#80ffea', '#c65cff', '#ff6ac1']
+const STOPS = [0, 0.5, 1].map((t) => `rgb(${sweepAt(t).join(' ')})`)
 const VOID = '#08050f'
-const FRAMES = 36
-const TURN_SECONDS = 5.2
 
 /** The brand colors across `width`, measured from wherever the shape using it starts. */
 const gradient = (id: string, width: number) =>
@@ -27,26 +25,36 @@ const gradient = (id: string, width: number) =>
     (color, i) => `<stop offset="${i / (STOPS.length - 1)}" stop-color="${color}"/>`,
   ).join('')}</linearGradient>`
 
-const round = (n: number) => Math.round(n * 10) / 10
-
-/** The hypercube as strokes, `size` wide at the origin, turning unless `still`. */
-export function cubeSvg(size: number, still: boolean): string {
-  const frames = Array.from({ length: still ? 1 : FRAMES + 1 }, (_, i) => hypercube(i / FRAMES))
-  const at = (n: number) => round((n * 0.47 + 0.5) * size)
-  return frames[0]
-    .map((_, edge) => {
-      const line = frames.map((edges) => {
-        const { a, b } = edges[edge]
-        return `M${at(a.x)} ${at(a.y)}L${at(b.x)} ${at(b.y)}`
+/** The mark in lit squares, `cell` px each: light runs up the tail and the star takes it, unless `still`. */
+export function cometSvg(cols: number, cell: number, still: boolean): string {
+  const { heat, level, sweep } = createComet(cols)()
+  const lights = Array.from(level.keys()).filter((i) => level[i] > 0)
+  const at = (i: number) => [(i % cols) * cell, Math.floor(i / cols) * cell]
+  const squares = (part: number[]) =>
+    part
+      .map((i) => {
+        const [x, y] = at(i)
+        const fill = lightColor(sweep[i], level[i], heat[i]).join(' ')
+        return `<rect x="${x}" y="${y}" width="${cell - 1}" height="${cell - 1}" fill="rgb(${fill})"/>`
       })
-      const light = frames.map((edges) => round(0.3 + 0.35 * (edges[edge].a.depth + edges[edge].b.depth)))
-      const animate = (name: string, values: Array<string | number>) =>
-        still
-          ? ''
-          : `<animate attributeName="${name}" dur="${TURN_SECONDS}s" repeatCount="indefinite" values="${values.join(';')}"/>`
-      return `<path d="${line[0]}" opacity="${light[0]}">${animate('d', line)}${animate('opacity', light)}</path>`
-    })
-    .join('')
+      .join('')
+  const tail = lights.filter((i) => sweep[i] < 1)
+  const star = lights.filter((i) => sweep[i] === 1)
+  if (still) return squares(lights)
+
+  const [width, height] = [cols * cell, cometRows(cols) * cell]
+  const [left, top] = at(star.reduce((best, i) => (heat[i] > heat[best] ? i : best)))
+  const center = `${left + cell / 2} ${top + cell / 2}`
+  const outline = tail.map((i) => `M${at(i).join(' ')}h${cell - 1}v${cell - 1}h${1 - cell}z`).join('')
+  const timing = 'dur="2.4s" repeatCount="indefinite"'
+  return (
+    `<linearGradient id="p" gradientUnits="userSpaceOnUse" x1="0" y1="${height}" x2="${width * 0.22}" y2="${height * 0.78}">` +
+    '<stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".8"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>' +
+    `<animateTransform attributeName="gradientTransform" type="translate" ${timing} keyTimes="0;.4;1" values="${-width * 0.25} ${height * 0.25};${width * 0.7} ${-height * 0.7};${width * 0.7} ${-height * 0.7}"/></linearGradient>` +
+    `${squares(tail)}<path d="${outline}" fill="url(#p)"/>` +
+    `<g transform="translate(${center})"><g><animateTransform attributeName="transform" type="scale" ${timing} keyTimes="0;.34;.39;.6;1" values="1;1;1.2;1;1"/>` +
+    `<g transform="translate(${-(left + cell / 2)} ${-(top + cell / 2)})">${squares(star)}</g></g></g>`
+  )
 }
 
 /** A line set in the LED face, `cell` px to a light. */
@@ -95,12 +103,12 @@ const EXAMPLES: Array<[code: string, what: string]> = [
 export function greet(): void {
   if (drawsPictures()) {
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-    const cube = `${gradient('c', 152)}<g fill="none" stroke="url(#c)" stroke-width="2" stroke-linecap="round" transform="translate(12 8)">${cubeSvg(152, still)}</g>`
-    const word = `${gradient('w', 300)}<g fill="url(#w)" transform="translate(184 54)">${signSvg('HYPERBLISS', 5, false)}</g>`
-    const tag = `<text x="184" y="116" fill="#d6cfe6" font-family="ui-monospace,Menlo,monospace" font-size="14">${TAGLINE}</text>`
-    picture(500, 168, cube + word + tag)
+    const mark = `<g transform="translate(18 14)">${cometSvg(33, 4, still)}</g>`
+    const word = `${gradient('w', 300)}<g fill="url(#w)" transform="translate(172 48)">${signSvg('HYPERBLISS', 5, false)}</g>`
+    const tag = `<text x="172" y="108" fill="#d6cfe6" font-family="ui-monospace,Menlo,monospace" font-size="14">${TAGLINE}</text>`
+    picture(490, 140, mark + word + tag)
   } else {
-    console.log(`%c${hypercubeText(33).join('\n')}\n\n${TAGLINE}`, `color:${STOPS[1]};line-height:1`)
+    console.log(`%c${cometText(33).join('\n')}\n\n${TAGLINE}`, `color:${STOPS[1]};line-height:1`)
   }
   for (const [code, what] of EXAMPLES) console.log(`%c${code}%c  ${what}`, CODE, PLAIN)
   console.log(`%csource maps are on, so Sources has the real TypeScript%c  ${SOURCE_URL}`, PLAIN, PLAIN)

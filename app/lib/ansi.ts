@@ -2,14 +2,11 @@
 // and the same files the console serves, set for a terminal.
 
 import { COMMIT, REPO_URL } from './build'
+import { cometRows, createComet, lightColor, type Rgb, sweepAt } from './comet'
 import { BASE_URL, CONTACT_EMAIL, TAGLINE } from './company'
-import { hypercube, rasterize } from './hypercube'
 import type { Broadcast, ContentKind, Manifest, ManifestEntry } from './terminal/types'
 
-type Rgb = readonly [number, number, number]
-
 const CYAN: Rgb = [128, 255, 234]
-const VIOLET: Rgb = [198, 92, 255]
 const PINK: Rgb = [255, 106, 193]
 const LILAC: Rgb = [195, 179, 255]
 const DIM: Rgb = [143, 134, 163]
@@ -27,23 +24,18 @@ const bold = (text: string) => `\x1b[1m${text}\x1b[22m`
 // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping control characters is the purpose
 const plain = (text: string) => text.replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '')
 
-const mix = (a: Rgb, b: Rgb, t: number): Rgb => [0, 1, 2].map((i) => Math.round(a[i] + (b[i] - a[i]) * t)) as never
-
-/** The brand sweep, 0 to 1 across. */
-const sweep = (t: number): Rgb => (t < 0.5 ? mix(CYAN, VIOLET, t * 2) : mix(VIOLET, PINK, t * 2 - 1))
-
 const sweepText = (text: string) =>
-  `${[...text].map((ch, i) => fg(sweep(i / Math.max(1, text.length - 1))) + ch).join('')}${RESET}`
+  `${[...text].map((ch, i) => fg(sweepAt(i / Math.max(1, text.length - 1))) + ch).join('')}${RESET}`
 
 /** The mark, two lights to a character: the upper is the ink, the lower the paper. */
-export function ansiCube(size: number, phase = 0): string[] {
-  const grid = rasterize(hypercube(phase), size)
+export function ansiComet(cols: number): string[] {
+  const { heat, level, sweep } = createComet(cols)()
   const light = (x: number, y: number): Rgb | null => {
-    const level = grid[y * size + x] ?? 0
-    return level > 0 ? mix([0, 0, 0], sweep(x / (size - 1)), Math.sqrt(level)) : null
+    const i = y * cols + x
+    return level[i] ? lightColor(sweep[i], level[i], heat[i]) : null
   }
-  return Array.from({ length: Math.ceil(size / 2) }, (_, row) =>
-    Array.from({ length: size }, (_, x) => {
+  return Array.from({ length: Math.ceil(cometRows(cols) / 2) }, (_, row) =>
+    Array.from({ length: cols }, (_, x) => {
       const top = light(x, row * 2)
       const bottom = light(x, row * 2 + 1)
       if (top && bottom) return `${fg(top)}${bg(bottom)}▀${RESET}`
@@ -101,7 +93,7 @@ export function homeCard({ broadcast: b }: { broadcast: Broadcast }): string {
     ...row('more', `curl -L ${host}/blog`, room),
     ...row('', paint(DIM, '/projects /lab /about /resume'), room),
   ]
-  const mark = ansiCube(size)
+  const mark = ansiComet(size)
   const height = Math.max(mark.length, beside.length)
   const from = (rows: string[]) => Math.floor((height - rows.length) / 2)
   const lines = Array.from({ length: height }, (_, i) =>

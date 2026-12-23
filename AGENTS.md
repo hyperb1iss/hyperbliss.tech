@@ -135,8 +135,8 @@ pnpm format          # Biome + Prettier formatting
   command and `hyperbliss.tools` call the same functions
 - `app/components/terminal/devtools.ts`: The devtools banner and
   `window.hyperbliss`
-- `app/lib/hypercube.ts`: The hypercube, as pure math. neofetch, view-source,
-  the devtools banner, the curl card, and `hyperspace` all draw from it
+- `app/lib/comet.ts`: The logo's shooting star, as pure math. neofetch, the
+  devtools banner, and the curl card all draw from it
 - `app/lib/ansi.ts` + `netlify/edge-functions/terminal.ts`: What `curl` gets.
   The edge function matches terminal user agents only
 - `app/lib/feed.ts` — Merges essays, lab, releases, launches into the feed

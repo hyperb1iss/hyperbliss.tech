@@ -125,7 +125,7 @@ registry.register({
     const { activate } = await import('@/lib/hyperspace')
     return text(activate(Number(args[0]) || undefined), 'system')
   },
-  summary: 'fall through the hypercube',
+  summary: 'make the jump',
   usage: 'hyperspace [seconds]',
 })
 

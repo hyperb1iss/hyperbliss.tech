@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createDevtoolsApi, cubeSvg, shellLine } from '@/components/terminal/devtools'
+import { cometSvg, createDevtoolsApi, shellLine } from '@/components/terminal/devtools'
 import { testManifest } from './_harness'
 
 const api = (execShell = vi.fn(async () => ({ exitCode: 0, stderr: '', stdout: 'out' }))) => ({
@@ -72,10 +72,10 @@ describe('window.hyperbliss', () => {
   })
 })
 
-describe('cubeSvg', () => {
-  it('draws 32 edges, animated only when motion is welcome', () => {
-    expect(cubeSvg(100, true).match(/<path /g)).toHaveLength(32)
-    expect(cubeSvg(100, true)).not.toContain('<animate')
-    expect(cubeSvg(100, false)).toContain('repeatCount="indefinite"')
+describe('cometSvg', () => {
+  it('moves only when motion is welcome', () => {
+    expect(cometSvg(33, 4, true)).toContain('<rect')
+    expect(cometSvg(33, 4, true)).not.toContain('<animate')
+    expect(cometSvg(33, 4, false)).toContain('repeatCount="indefinite"')
   })
 })

@@ -1,34 +1,30 @@
-// `hyperbliss.activate()`: fall through the middle of the hypercube. Each one
-// that passes has another nested inside it, a little further round its turn, so
-// there is always a next one coming.
+// `hyperbliss.activate()`: the jump. Stars hold for a breath, then stretch into
+// streaks of the brand's own light until the jump is over.
 
-import { hypercube } from './hypercube'
+import { sweepAt } from './comet'
 
 const DEFAULT_SECONDS = 8
 const MAX_SECONDS = 60
 const FADE_MS = 500
-/** Hypercubes in flight at once, and how many times larger each is than the next. */
-const LAYERS = 9
-const RATIO = 2.1
-/** Layers passed per second. */
-const SPEED = 1.15
-
-const STOPS = [
-  [128, 255, 234],
-  [198, 92, 255],
-  [255, 106, 193],
-]
-
-/** Cyan through violet to pink and back, wrapping, so the color never jumps. */
-function hue(t: number): string {
-  const at = (1 - Math.abs((((t % 1) + 1) % 1) * 2 - 1)) * 2
-  const [from, to] = at < 1 ? [STOPS[0], STOPS[1]] : [STOPS[1], STOPS[2]]
-  return from.map((c, i) => Math.round(c + (to[i] - c) * (at < 1 ? at : at - 1))).join(' ')
-}
+const STARS = 520
+/** Until the drive is at full speed. */
+const SPOOL_SECONDS = 1.6
+/** Depth crossed per second at full speed, where the whole field is 1 deep. */
+const SPEED = 0.62
+/** How far a star smears along its path at full speed. */
+const STREAK = 0.16
 
 let running = false
 
-/** Fly for a while. Any key or click lands early. Returns what to tell whoever asked. */
+const born = (z: number) => ({
+  angle: Math.random() * Math.PI * 2,
+  color: sweepAt(Math.random()).join(' '),
+  // Never straight ahead, which would sit there and swell instead of passing.
+  radius: 0.06 + Math.random() * 0.9,
+  z,
+})
+
+/** Jump for a while. Any key or click drops out early. Returns what to tell whoever asked. */
 export function activate(seconds = DEFAULT_SECONDS): string {
   if (running) return 'already in hyperspace'
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
@@ -44,15 +40,17 @@ export function activate(seconds = DEFAULT_SECONDS): string {
   document.body.append(canvas)
   canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, easing: 'ease-out' })
 
+  const dpr = Math.min(2, window.devicePixelRatio || 1)
   const resize = () => {
-    const dpr = Math.min(2, window.devicePixelRatio || 1)
     canvas.width = window.innerWidth * dpr
     canvas.height = window.innerHeight * dpr
   }
   resize()
 
   const length = Math.min(MAX_SECONDS, Math.max(1, Number(seconds) || DEFAULT_SECONDS)) * 1000
+  const stars = Array.from({ length: STARS }, () => born(Math.random()))
   const start = performance.now()
+  let last = start
   let frame = 0
   let landing = false
 
@@ -63,11 +61,12 @@ export function activate(seconds = DEFAULT_SECONDS): string {
     window.removeEventListener('pointerdown', land)
     window.removeEventListener('resize', resize)
     canvas.style.pointerEvents = 'none'
-    canvas.animate([{ opacity: 1 }, { opacity: 0 }], {
+    const fade = canvas.animate([{ opacity: 1 }, { opacity: 0 }], {
       duration: FADE_MS,
       easing: 'ease-in',
       fill: 'forwards',
-    }).onfinish = () => {
+    })
+    fade.onfinish = () => {
       cancelAnimationFrame(frame)
       canvas.remove()
       running = false
@@ -76,33 +75,26 @@ export function activate(seconds = DEFAULT_SECONDS): string {
 
   const draw = (now: number) => {
     frame = requestAnimationFrame(draw)
-    const t = (now - start) / 1000
+    const dt = Math.min(0.1, (now - last) / 1000)
+    last = now
     if (now - start > length) land()
 
     const { width, height } = canvas
-    ctx.globalCompositeOperation = 'source-over'
-    ctx.fillStyle = 'rgb(5 3 8 / 0.38)'
-    ctx.fillRect(0, 0, width, height)
-    ctx.globalCompositeOperation = 'lighter'
+    const drive = Math.min(1, (now - start) / 1000 / SPOOL_SECONDS) ** 3
+    const scale = Math.hypot(width, height) * 0.16
+    ctx.clearRect(0, 0, width, height)
     ctx.lineCap = 'round'
-
-    const passed = t * SPEED
-    const reach = Math.hypot(width, height) * 1.6
-    for (let i = 0; i < LAYERS; i++) {
-      // 0 as it appears at the vanishing point, 1 as it goes by.
-      const near = ((i + passed) % LAYERS) / LAYERS
-      const id = i - Math.floor((i + passed) / LAYERS) * LAYERS
-      const size = reach * RATIO ** ((near - 1) * LAYERS)
-      const light = Math.min(1, near * 3) * Math.min(1, (1 - near) * 5)
-      const roll = id * 0.35 + t * 0.12
-      const [cos, sin] = [Math.cos(roll) * size, Math.sin(roll) * size]
-      ctx.strokeStyle = `rgb(${hue(id / LAYERS + t * 0.05)} / ${light.toFixed(3)})`
-      ctx.lineWidth = Math.max(1, size * 0.004)
+    for (const [i, star] of stars.entries()) {
+      star.z -= dt * SPEED * (0.02 + drive)
+      if (star.z <= 0.03) stars[i] = born(1)
+      const [cos, sin] = [Math.cos(star.angle), Math.sin(star.angle)]
+      const near = (star.radius / star.z) * scale
+      const far = (star.radius / (star.z + STREAK * drive)) * scale
+      ctx.strokeStyle = `rgb(${star.color} / ${Math.min(1, (1 - star.z) * 1.8).toFixed(3)})`
+      ctx.lineWidth = dpr * (0.8 + (1 - star.z) * 2.4)
       ctx.beginPath()
-      for (const { a, b } of hypercube(t * 0.16 + id * 0.11 + LAYERS)) {
-        ctx.moveTo(width / 2 + a.x * cos - a.y * sin, height / 2 + a.x * sin + a.y * cos)
-        ctx.lineTo(width / 2 + b.x * cos - b.y * sin, height / 2 + b.x * sin + b.y * cos)
-      }
+      ctx.moveTo(width / 2 + cos * far, height / 2 + sin * far)
+      ctx.lineTo(width / 2 + cos * near, height / 2 + sin * near + 0.01)
       ctx.stroke()
     }
   }
