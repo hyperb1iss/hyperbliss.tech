@@ -5,7 +5,10 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
-it('emits valid animation frames instead of atomic selectors inside keyframes', () => {
+// Starts the real Panda CLI, which takes about 2s idle and longer on a busy machine.
+const CLI_TIMEOUT_MS = 20_000
+
+it('emits valid animation frames instead of atomic selectors inside keyframes', { timeout: CLI_TIMEOUT_MS }, () => {
   const directory = mkdtempSync(join(tmpdir(), 'hyperbliss-panda-'))
   const output = join(directory, 'site.css')
   const require = createRequire(import.meta.url)
