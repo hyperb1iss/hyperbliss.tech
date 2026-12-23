@@ -21,8 +21,9 @@ const VOID = '#08050f'
 const FRAMES = 36
 const TURN_SECONDS = 5.2
 
-const gradient = (width: number) =>
-  `<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" x2="${width}">${STOPS.map(
+/** The brand colors across `width`, measured from wherever the shape using it starts. */
+const gradient = (id: string, width: number) =>
+  `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" x2="${width}">${STOPS.map(
     (color, i) => `<stop offset="${i / (STOPS.length - 1)}" stop-color="${color}"/>`,
   ).join('')}</linearGradient>`
 
@@ -60,7 +61,7 @@ function signSvg(line: string, cell: number, unlit: boolean): string {
 }
 
 const svg = (width: number, height: number, body: string) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs>${gradient(width)}</defs><rect width="100%" height="100%" rx="10" fill="${VOID}"/>${body}</svg>`
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" rx="10" fill="${VOID}"/>${body}</svg>`
 
 /**
  * Print a picture: one blank character padded out to size, with the SVG behind
@@ -94,8 +95,8 @@ const EXAMPLES: Array<[code: string, what: string]> = [
 export function greet(): void {
   if (drawsPictures()) {
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-    const cube = `<g fill="none" stroke="url(#g)" stroke-width="2" stroke-linecap="round" transform="translate(12 8)">${cubeSvg(152, still)}</g>`
-    const word = `<g fill="url(#g)" transform="translate(184 54)">${signSvg('HYPERBLISS', 5, false)}</g>`
+    const cube = `${gradient('c', 152)}<g fill="none" stroke="url(#c)" stroke-width="2" stroke-linecap="round" transform="translate(12 8)">${cubeSvg(152, still)}</g>`
+    const word = `${gradient('w', 300)}<g fill="url(#w)" transform="translate(184 54)">${signSvg('HYPERBLISS', 5, false)}</g>`
     const tag = `<text x="184" y="116" fill="#d6cfe6" font-family="ui-monospace,Menlo,monospace" font-size="14">${TAGLINE}</text>`
     picture(500, 168, cube + word + tag)
   } else {
@@ -107,6 +108,9 @@ export function greet(): void {
 
 // ── window.hyperbliss ────────────────────────────────────────────────────────
 
+/** Outputs somebody is waiting on. Kept off the promise, which the console prints. */
+const claimed = new WeakSet<Promise<string>>()
+
 /**
  * Text on its way. Left alone it prints itself when it lands, so a bare call
  * reads like a shell; awaited, it hands the text over and stays quiet.
@@ -116,21 +120,19 @@ class Output extends Promise<string> {
     return Promise
   }
 
-  private claimed = false
-
   // biome-ignore lint/suspicious/noThenProperty: overriding a real Promise's then is the point
   override then<A = string, B = never>(
     ok?: ((value: string) => A | PromiseLike<A>) | null,
     no?: ((reason: unknown) => B | PromiseLike<B>) | null,
   ): Promise<A | B> {
-    this.claimed = true
+    claimed.add(this)
     return super.then(ok, no)
   }
 
   static from(text: Promise<string>): Output {
     const output = new Output((resolve, reject) => text.then(resolve, reject))
     // `await` claims it a few microtasks after the call, so look once those are done.
-    const unclaimed = (print: () => void) => setTimeout(() => !output.claimed && print())
+    const unclaimed = (print: () => void) => setTimeout(() => !claimed.has(output) && print())
     Promise.prototype.then.call(
       output,
       (value) => unclaimed(() => value && console.log(value)),
@@ -214,7 +216,7 @@ export function createDevtoolsApi(deps: DevtoolsDeps): HyperblissApi {
         picture(
           width,
           9 * cell,
-          `<g fill="url(#g)" transform="translate(${cell} ${cell})">${signSvg(line, cell, true)}</g>`,
+          `${gradient('w', cols * cell)}<g fill="url(#w)" transform="translate(${cell} ${cell})">${signSvg(line, cell, true)}</g>`,
         )
       }
     },
