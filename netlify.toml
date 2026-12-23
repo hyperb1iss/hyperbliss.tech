@@ -1,7 +1,6 @@
-# Explicit typecheck kept as defense-in-depth while we ride the Next 16.3
-# canary for TypeScript 7 support (useTypeScriptCli) — the in-build check is
-# active again, but a deploy-blocking gate that doesn't depend on Next's TS
-# integration has already saved us once.
+# Next type-checks during the build too. The explicit typecheck stays because a
+# gate that doesn't depend on Next's TypeScript integration has already saved
+# us once.
 [build]
 command = "pnpm typecheck && pnpm build"
 publish = ".next"
