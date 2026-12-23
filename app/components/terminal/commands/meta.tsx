@@ -1,7 +1,8 @@
 // Meta / UI commands: help, clear, theme, history. Self-registers on import.
 
 import { styled } from '../../../../styled-system/jsx'
-import LedSign, { ledText } from '../LedSign'
+import LedSign from '../LedSign'
+import { ledText } from '../led'
 import { registry } from '../registry'
 import { OutputText, text } from '../render'
 import { isTerminalTheme, TERMINAL_THEMES } from '../theme'
@@ -74,6 +75,10 @@ function HelpAll({ ctx }: { ctx: TerminalContext }) {
         <div>
           <Accent>↑/↓</Accent> history · <Accent>Tab</Accent> completion · <Accent>⌘K</Accent> palette ·{' '}
           <Pink>!cmd</Pink> forces shell · <Pink>:cmd</Pink> forces native
+        </div>
+        <div>
+          <Accent>`</Accent> opens this console from any page · <Accent>hyperbliss</Accent> does the same from your
+          browser&apos;s devtools
         </div>
         <div>
           <Accent>ls</Accent> <Accent>cat</Accent> <Accent>grep</Accent> <Accent>find</Accent> and pipes work on every
@@ -160,27 +165,6 @@ registry.register({
   run: (args) => <LedSign scroll={true} text={ledText(args.join(' ')) || 'HYPERBLISS'} />,
   summary: 'scroll a message across the LED wall',
   usage: 'marquee <text>',
-})
-
-registry.register({
-  group: 'meta',
-  // For people wiring a browser agent to the site; not something to browse to.
-  hidden: true,
-  name: 'agent',
-  run: async () => {
-    const { getRegisteredAgentToolNames, isWebMcpEnabled } = await import('../webmcp')
-    if (!isWebMcpEnabled()) return text('WebMCP: disabled on this build', 'system')
-    let toolNames: string[] | null
-    try {
-      toolNames = await getRegisteredAgentToolNames()
-    } catch {
-      return text('WebMCP: tools unavailable', 'system')
-    }
-    if (toolNames === null) return text('WebMCP: unsupported in this browser', 'system')
-    if (toolNames.length === 0) return text('WebMCP: available, no tools registered yet', 'system')
-    return text(`WebMCP: ready · ${toolNames.length} tools\n${toolNames.join('\n')}`, 'system')
-  },
-  summary: 'show WebMCP agent interface status',
 })
 
 registry.register({

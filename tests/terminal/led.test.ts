@@ -1,7 +1,7 @@
 // The LED wall's text handling: what the 5x7 face can draw, and how it wraps.
 
 import { describe, expect, it } from 'vitest'
-import { ledLines, ledText } from '@/components/terminal/LedSign'
+import { ledLines, ledText } from '@/components/terminal/led'
 
 describe('ledText', () => {
   it('uppercases, turns <3 into the heart, and drops what the face cannot draw', () => {

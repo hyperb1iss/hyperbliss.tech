@@ -2,17 +2,21 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Broadcast, Manifest } from '@/lib/terminal/types'
+import { trace } from '@/lib/trace'
 import { styled } from '../../../styled-system/jsx'
 import { categoryOf } from './analytics'
 import { complete, fsPaths } from './complete'
 import { createContext } from './context'
 import { execute, type ShellRunner } from './executor'
 import { History, loadHistory } from './history'
+import PromptLabel from './PromptLabel'
 import { registry as sharedRegistry } from './registry'
 import { OutputText } from './render'
 import StatusBoard from './StatusBoard'
+import { appendEntry, createScrollback, type Scrollback } from './session'
 import { applyTerminalTheme } from './theme'
-import type { CommandRegistry, LogEntry, OutputStream } from './types'
+import type { CommandRegistry, OutputStream } from './types'
+import type { AgentTool } from './webmcp'
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Styles
@@ -136,18 +140,6 @@ const Footer = styled.div`
   border-top: 1px solid rgba(244, 240, 255, 0.08);
 `
 
-const Prompt = styled.span`
-  flex-shrink: 0;
-  font-family: var(--font-mono);
-  white-space: pre;
-  user-select: none;
-
-  & .u { color: var(--term-accent); }
-  & .h { color: var(--term-accent-3); }
-  & .p { color: var(--term-accent-2); }
-  & .s { color: var(--term-faint); }
-`
-
 const InputCaret = styled.div`
   position: relative;
   flex: 1;
@@ -206,31 +198,15 @@ const Hint = styled.span`
 `
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// Subcomponents
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-export function PromptLabel({ cwd }: { cwd: string }) {
-  return (
-    <Prompt aria-hidden="true">
-      <span className="u">guest</span>
-      <span className="s">@</span>
-      <span className="h">hyperbliss</span>
-      <span className="s">:</span>
-      <span className="p">{cwd}</span>
-      <span className="s">$ </span>
-    </Prompt>
-  )
-}
-
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Terminal
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 export interface TerminalHandle {
-  run(line: string): Promise<void>
+  /** Run a line as if it were typed; resolves to the text it printed. */
+  run(line: string): Promise<string>
   focus(): void
   print(node: React.ReactNode, stream?: OutputStream): void
-  printAgentInput(line: string): void
+  cwd(): string
   setCwd(cwd: string): void
 }
 
@@ -251,7 +227,11 @@ export interface TerminalProps {
    * the console until it has read the URL.
    */
   replayCommands?: string[]
-  /** Imperative handle (chips, the palette, and agent tools drive the terminal through this). */
+  /** What earlier openings of the console printed. Without one the terminal starts blank. */
+  scrollback?: Scrollback
+  /** The tools browser agents get, for the `mcp` command. */
+  tools?: readonly AgentTool[]
+  /** Imperative handle (chips, the palette, and the session drive the terminal through this). */
   handleRef?: { current: TerminalHandle | null }
   /** Rendered inside the frame under the prompt (the quick command keys). */
   footer?: React.ReactNode
@@ -270,20 +250,23 @@ export default function Terminal({
   onCommandCategory,
   onNavigate,
   replayCommands,
+  scrollback,
+  tools,
   handleRef,
   footer,
 }: TerminalProps) {
-  const [log, setLog] = useState<LogEntry[]>([])
+  const [ownScrollback] = useState(createScrollback)
+  const kept = scrollback ?? ownScrollback
+  const [log, setLog] = useState(kept.log)
   const [input, setInput] = useState('')
   const [focused, setFocused] = useState(false)
-  const [cwd, setCwd] = useState('/')
+  const [cwd, setCwd] = useState(kept.cwd)
 
   const inputRef = useRef<HTMLInputElement>(null)
   const logRef = useRef<HTMLDivElement>(null)
-  const idRef = useRef(0)
   // The shell owns authoritative cwd via session env; this mirror drives the
   // prompt display and is kept in sync through ctx.setCwd.
-  const cwdRef = useRef('/')
+  const cwdRef = useRef(kept.cwd)
   cwdRef.current = cwd
   const historyRef = useRef<History>(new History())
   const runRef = useRef<(line: string) => Promise<void>>(async () => {})
@@ -296,13 +279,22 @@ export default function Terminal({
     historyRef.current = new History(loadHistory(), { persist: true })
   }, [])
 
-  const pushEntry = useCallback((node: React.ReactNode, stream: OutputStream = 'stdout', promptCwd?: string) => {
-    // Capture the id NOW, not inside the updater: batched updaters run later
-    // and would all read the final idRef.current, colliding keys.
-    idRef.current += 1
-    const id = idRef.current
-    setLog((prev) => [...prev, { id, node, promptCwd, stream }])
-  }, [])
+  // Hand back what the next opening of the console should start from.
+  useEffect(() => {
+    kept.log = log
+    kept.cwd = cwd
+  }, [kept, log, cwd])
+
+  const pushEntry = useCallback(
+    (node: React.ReactNode, stream: OutputStream = 'stdout') => {
+      // Capture the id NOW, not inside the updater: batched updaters run later
+      // and would all read the final id, colliding keys.
+      kept.lastId += 1
+      const id = kept.lastId
+      setLog((prev) => appendEntry(prev, { id, node, stream }))
+    },
+    [kept],
+  )
 
   const clear = useCallback(() => {
     setLog([])
@@ -310,19 +302,6 @@ export default function Terminal({
 
   // Stable entry point used by ctx.run, chips, and the imperative handle.
   const run = useCallback((line: string) => runRef.current(line), [])
-
-  const printAgentInput = useCallback(
-    (line: string) => {
-      pushEntry(
-        <Row>
-          <PromptLabel cwd={cwdRef.current} />
-          <OutputText stream="input">{`[agent] ${line}`}</OutputText>
-        </Row>,
-        'input',
-      )
-    },
-    [pushEntry],
-  )
 
   const abortActiveCommands = useCallback(() => {
     for (const controller of activeControllersRef.current) {
@@ -365,16 +344,19 @@ export default function Terminal({
         setCwd,
         setTheme: applyTerminalTheme,
         signal: controller.signal,
+        tools,
       })
+      const start = performance.now()
       try {
         await execute(raw, ctx, shellRunner)
       } catch (error) {
         if (!isAbortError(error)) throw error
       } finally {
+        trace('shell', raw, start)
         activeControllersRef.current.delete(controller)
       }
     },
-    [broadcast, clear, manifest, onCommandCategory, onNavigate, pushEntry, registry, run, shellRunner],
+    [broadcast, clear, manifest, onCommandCategory, onNavigate, pushEntry, registry, run, shellRunner, tools],
   )
 
   useEffect(() => {
@@ -405,32 +387,55 @@ export default function Terminal({
     if (autoFocusInput) inputRef.current?.focus()
   }, [autoFocusInput])
 
+  // Reading the rows back gives whoever asked exactly what the visitor sees,
+  // whether a command printed text or drew something.
+  const runAndRead = useCallback(
+    async (line: string) => {
+      const before = kept.lastId
+      await run(line)
+      // Printing only queues the rows; wait for React to put them in the log.
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      return [...(logRef.current?.querySelectorAll<HTMLElement>('[data-entry]') ?? [])]
+        .filter((row) => Number(row.dataset.entry) > before && row.dataset.stream !== 'input')
+        .map((row) => (row.innerText ?? row.textContent ?? '').trimEnd())
+        .filter(Boolean)
+        .join('\n')
+    },
+    [kept, run],
+  )
+
   useEffect(() => {
     if (handleRef) {
       handleRef.current = {
+        cwd: () => cwdRef.current,
         focus: () => inputRef.current?.focus(),
         print: pushEntry,
-        printAgentInput,
-        run,
+        run: runAndRead,
         setCwd,
       }
       return () => {
         handleRef.current = null
       }
     }
-  }, [handleRef, printAgentInput, pushEntry, run])
+  }, [handleRef, pushEntry, runAndRead])
 
-  // Open on the welcome, or replay a shared session.
+  // Open on the welcome, or replay a shared session. Once: reopening the
+  // console picks up where it was left.
   useEffect(() => {
-    if (!replayCommands) return
+    if (!replayCommands || kept.greeted) return
     let cancelled = false
     const open = async () => {
       // Yield once before the first paint so React strict-mode's double effect-
       // invoke (dev) cancels the first run before it prints anything.
       await Promise.resolve()
       if (cancelled) return
+      kept.greeted = true
       if (replayCommands.length === 0) {
-        pushEntry(<StatusBoard />)
+        // An agent may have printed before the console was ever opened, and the
+        // welcome still belongs at the top.
+        kept.lastId += 1
+        const id = kept.lastId
+        setLog((prev) => [{ id, node: <StatusBoard />, stream: 'stdout' }, ...prev])
         return
       }
       for (const cmd of replayCommands) {
@@ -442,7 +447,7 @@ export default function Terminal({
     return () => {
       cancelled = true
     }
-  }, [pushEntry, run, replayCommands])
+  }, [kept, run, replayCommands])
 
   const submit = useCallback(
     (e: React.FormEvent) => {
@@ -506,13 +511,13 @@ export default function Terminal({
       <TitleBar>
         <TitleText>Hyperbliss console</TitleText>
         <Keys aria-hidden="true">
-          <kbd>⌘K</kbd> commands <kbd>esc</kbd> close
+          <kbd>`</kbd> open <kbd>⌘K</kbd> commands <kbd>esc</kbd> close
         </Keys>
       </TitleBar>
 
       <OutputLog aria-label="Terminal output" aria-live="polite" ref={logRef} role="log" tabIndex={0}>
         {log.map((e) => (
-          <Row data-stream={e.stream} key={e.id}>
+          <Row data-entry={e.id} data-stream={e.stream} key={e.id}>
             {e.node}
           </Row>
         ))}

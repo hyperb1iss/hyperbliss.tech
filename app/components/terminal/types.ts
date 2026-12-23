@@ -3,6 +3,7 @@
 
 import type { ReactNode } from 'react'
 import type { Broadcast, Manifest } from '@/lib/terminal/types'
+import type { AgentTool } from './webmcp'
 
 /** Visual stream a log entry belongs to. */
 export type OutputStream = 'stdout' | 'stderr' | 'ok' | 'system' | 'input'
@@ -11,8 +12,6 @@ export interface LogEntry {
   id: number
   stream: OutputStream
   node: ReactNode
-  /** The prompt cwd shown before an echoed input line. */
-  promptCwd?: string
 }
 
 export interface HistoryAPI {
@@ -47,6 +46,8 @@ export interface TerminalContext {
   cwd: string
   /** Update the displayed working directory (the shell calls this after `cd`). */
   setCwd(cwd: string): void
+  /** The tools a browser agent gets, for calling them by hand. */
+  tools: readonly AgentTool[]
   /** Cooperative cancellation for long-running output. */
   signal?: AbortSignal
 }

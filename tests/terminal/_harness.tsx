@@ -117,3 +117,30 @@ export function makeHarness(
     themed,
   }
 }
+
+/** Enough of Chrome's `document.modelContext` to register tools with and call them. */
+export class FakeModelContext extends EventTarget implements ModelContext {
+  readonly registered = new Map<string, ModelContextTool>()
+
+  async registerTool(tool: ModelContextTool, options?: { signal?: AbortSignal }): Promise<void> {
+    // As the browser does: one tool to a name, and nothing for an aborted signal.
+    if (options?.signal?.aborted) throw options.signal.reason
+    if (this.registered.has(tool.name)) throw new DOMException(`${tool.name} exists`, 'InvalidStateError')
+    this.registered.set(tool.name, tool)
+    options?.signal?.addEventListener('abort', () => this.registered.delete(tool.name), { once: true })
+  }
+
+  async getTools(): Promise<ModelContextToolInfo[]> {
+    return [...this.registered.values()].sort((a, b) => a.name.localeCompare(b.name))
+  }
+
+  async executeTool(tool: ModelContextToolInfo, input: ModelContextToolInput = {}): Promise<unknown> {
+    const registered = this.registered.get(tool.name)
+    if (!registered) throw new Error(`missing tool: ${tool.name}`)
+    return registered.execute(input, { signal: new AbortController().signal })
+  }
+}
+
+export function installModelContext(modelContext: ModelContext | undefined) {
+  Object.defineProperty(document, 'modelContext', { configurable: true, value: modelContext })
+}
