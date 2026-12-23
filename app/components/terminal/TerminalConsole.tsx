@@ -266,6 +266,7 @@ export default function TerminalConsole({ manifest, broadcast }: TerminalConsole
           open()
           return (await session.ready()).run(line)
         },
+        setCwd: session.setCwd,
         setOpen: (next) => (next ? open() : close()),
         tools,
       })

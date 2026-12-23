@@ -155,6 +155,8 @@ export interface DevtoolsDeps {
   manifest: Manifest
   tools: readonly AgentTool[]
   execShell: ExecShell
+  /** Keeps the page's prompt where a `cd` from here left the shell. */
+  setCwd: (cwd: string) => void
   /** Open the page's console and run a line there; resolves to what it printed. */
   run: (line: string) => Promise<string>
   setOpen: (open: boolean) => void
@@ -211,7 +213,14 @@ export function createDevtoolsApi(deps: DevtoolsDeps): HyperblissApi {
     led(message) {
       const cell = 9
       for (const line of ledLines(ledText(message))) {
-        const { cols } = ledCells(line)
+        const { cells, cols } = ledCells(line)
+        if (!drawsPictures()) {
+          const rows = Array.from({ length: cells.length / cols }, (_, row) =>
+            cells.slice(row * cols, (row + 1) * cols).map((c) => (c.lit ? '██' : '  ')),
+          )
+          console.log(`%c${rows.map((r) => r.join('')).join('\n')}`, `color:${STOPS[1]};line-height:1`)
+          continue
+        }
         const width = (cols + 2) * cell
         picture(
           width,
@@ -228,7 +237,7 @@ export function createDevtoolsApi(deps: DevtoolsDeps): HyperblissApi {
     sh: (input, ...values) =>
       Output.from(
         deps
-          .execShell(shellLine(input, values), { manifest: deps.manifest })
+          .execShell(shellLine(input, values), { manifest: deps.manifest, setCwd: deps.setCwd })
           .then(({ stdout, stderr }) => [stdout, stderr].filter(Boolean).join('\n')),
       ),
     source: SOURCE_URL,

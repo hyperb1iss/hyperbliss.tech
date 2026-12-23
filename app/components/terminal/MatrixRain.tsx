@@ -28,13 +28,21 @@ const Static = styled.div`
   padding: var(--space-2) 0;
 `
 
-export default function MatrixRain() {
+interface MatrixRainProps {
+  /** When this rain began. Its owner keeps it, so reopening the console does not start it over. */
+  begun: { current: number | null }
+}
+
+export default function MatrixRain({ begun }: MatrixRainProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const [reduced, setReduced] = useState(false)
+  const [still, setStill] = useState(false)
 
   useEffect(() => {
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-      setReduced(true)
+    begun.current ??= performance.now()
+    const start = begun.current
+    const over = performance.now() - start > DURATION_MS
+    if (over || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      setStill(true)
       return
     }
     const canvas = canvasRef.current
@@ -53,7 +61,6 @@ export default function MatrixRain() {
 
     let raf = 0
     let stopped = false
-    const start = performance.now()
     let lastStep = 0
 
     const draw = (now: number) => {
@@ -82,9 +89,9 @@ export default function MatrixRain() {
       stopped = true
       cancelAnimationFrame(raf)
     }
-  }, [])
+  }, [begun])
 
-  if (reduced) {
+  if (still) {
     return <Static>the matrix has you</Static>
   }
   return <Canvas aria-label="Matrix digital rain animation" ref={canvasRef} />

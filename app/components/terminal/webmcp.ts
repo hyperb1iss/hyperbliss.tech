@@ -430,7 +430,9 @@ export function registerAgentTools(
       modelContext.registerTool(
         {
           ...tool,
-          execute: async (input, options) => {
+          execute: async (given, options) => {
+            // A tool that takes nothing may be called with nothing.
+            const input = given ?? {}
             const start = performance.now()
             onCall(tool.name, input)
             try {

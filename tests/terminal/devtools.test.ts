@@ -8,11 +8,13 @@ const api = (execShell = vi.fn(async () => ({ exitCode: 0, stderr: '', stdout: '
     execShell,
     manifest: testManifest,
     run: async (line) => `ran ${line}`,
+    setCwd,
     setOpen: vi.fn(),
     tools: [],
   }),
 })
 
+const setCwd = vi.fn()
 const line = (input: TemplateStringsArray, ...values: unknown[]) => shellLine(input, values)
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20))
 
@@ -48,6 +50,19 @@ describe('window.hyperbliss', () => {
     await settle()
     expect(error).toHaveBeenCalledExactlyOnceWith('no shell')
     await expect(hb.sh`ls`).rejects.toThrow('no shell')
+  })
+
+  it('gives a cd the page prompt to move', async () => {
+    const { execShell, hb } = api()
+    await hb.sh('cd /projects')
+    expect(execShell).toHaveBeenCalledWith('cd /projects', { manifest: testManifest, setCwd })
+  })
+
+  it('draws a sign as text where the console cannot show pictures', () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    api().hb.led('hi')
+    expect(log.mock.calls[0][0].split('\n')).toHaveLength(7)
+    expect(log.mock.calls[0][0]).toContain('██')
   })
 
   it('lists content as rows for console.table', () => {

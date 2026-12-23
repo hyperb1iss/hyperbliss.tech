@@ -71,7 +71,7 @@ registry.register({
 registry.register({
   group: 'fun',
   name: 'matrix',
-  run: () => <MatrixRain />,
+  run: () => <MatrixRain begun={{ current: null }} />,
   summary: 'follow the white rabbit',
 })
 

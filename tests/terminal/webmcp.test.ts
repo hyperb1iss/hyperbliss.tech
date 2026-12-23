@@ -116,6 +116,13 @@ describe('WebMCP bridge', () => {
     expect(onCall).toHaveBeenCalledWith('read_content', { path: '/blog/how-i-ai.md' })
   })
 
+  it('takes a call that comes with no input at all', async () => {
+    const { modelContext, onCall } = agent()
+    const tool = modelContext.registered.get('get_site_status')
+    await expect(tool?.execute(undefined as never)).resolves.toHaveProperty('flagships')
+    expect(onCall).toHaveBeenCalledWith('get_site_status', {})
+  })
+
   it('caps content bodies returned to agents', async () => {
     const { call } = agent({ fetchBodies: vi.fn(async () => ({ '/blog/how-i-ai.md': 'x'.repeat(8105) })) })
     const read = (await call('read_content', { path: '/blog/how-i-ai.md' })) as { body: string; truncated: boolean }
