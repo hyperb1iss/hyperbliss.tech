@@ -28,7 +28,7 @@ it('opens by keyboard and closes with Escape, returning focus to the toggle', as
   expect(panel).not.toHaveAttribute('inert')
   expect(screen.getByText('Products')).toHaveFocus()
   await user.tab()
-  expect(screen.getByText('Writing')).toHaveFocus()
+  expect(screen.getByText('Blog')).toHaveFocus()
   expect(screen.getByText('Products')).toHaveAttribute('aria-current', 'page')
   screen.getByText('Products').focus()
   await user.keyboard('{Escape}')

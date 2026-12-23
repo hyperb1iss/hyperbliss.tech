@@ -23,7 +23,7 @@ field. A place for nerds, ADHD catgirls, and magical creatures.
 - 🌠 **CyberScape**: A custom Canvas2D particle system with 3D projections,
   wireframe shapes, glitch effects, and chromatic aberration, all reacting to
   your cursor
-- 📜 **Writing**: Technical deep-dives on creative coding, terminal design, AI
+- 📜 **Blog**: Technical deep-dives on creative coding, terminal design, AI
   agent orchestration, and the demoscene
 - 🔧 **Products**: Hypercolor, Sibyl, unifly, and the open source around them,
   with live versions and stars from GitHub

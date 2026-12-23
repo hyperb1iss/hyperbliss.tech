@@ -63,7 +63,7 @@ export default function HomeFallbackContent({
         ))}
       </ul>
 
-      <h2>Latest writing</h2>
+      <h2>Latest from the blog</h2>
       <ul>
         {posts.map((post) => (
           <li key={post.slug}>

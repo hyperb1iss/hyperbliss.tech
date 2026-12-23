@@ -49,7 +49,7 @@ describe('NavLinks', () => {
   it.each(['/blog/', '/blog/a-post/'])('keeps the section active on %s', (pathname) => {
     mockUsePathname.mockReturnValue(pathname)
     render(<NavLinks />)
-    expect(screen.getByText('Writing')).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByText('Blog')).toHaveAttribute('aria-current', 'page')
     expect(screen.getAllByRole('link').filter((link) => link.hasAttribute('aria-current'))).toHaveLength(1)
   })
 
@@ -63,7 +63,7 @@ describe('NavLinks', () => {
   it('preserves browser navigation for modified clicks', () => {
     render(<NavLinks />)
     fireEvent.click(screen.getByText('About'), { metaKey: true })
-    fireEvent.click(screen.getByText('Writing'), { ctrlKey: true })
+    fireEvent.click(screen.getByText('Blog'), { ctrlKey: true })
     expect(navigate).not.toHaveBeenCalled()
   })
 

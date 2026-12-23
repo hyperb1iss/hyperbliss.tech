@@ -31,7 +31,7 @@ live in `package.json`; do not copy them here. **Deployment**: Netlify
 /(transition)/
 ├── Home — Hero with the tagline, the three flagship products, the lead essay, the feed
 ├── About — The company, how it works, then the founder (the CyanogenMod story)
-├── Blog — "Writing" in the nav; essays at /blog/<slug>
+├── Blog — essays at /blog/<slug>
 ├── Projects — "Products" in the nav; product lines, live GitHub facts, detail pages
 ├── Lab — Interactive experiments
 ├── Archive — The whole feed by year

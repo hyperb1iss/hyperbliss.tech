@@ -18,7 +18,7 @@ export default function BlogList({ posts }: BlogListProps) {
         lede="Field notes on developer tools, terminal interfaces, creative coding, and building with AI."
         tint="pink"
       >
-        Writing
+        Blog
       </PageTitle>
       <FeedList heading={null} items={essayFeed(posts)} narrow={true} showKind={false} titleLevel="h2" />
     </PageLayout>

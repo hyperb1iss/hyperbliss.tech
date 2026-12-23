@@ -9,7 +9,7 @@ export default async function Blog() {
 }
 
 export const metadata = generatePageMetadata(
-  'Writing',
+  'Blog',
   'Field notes on developer tools, terminal interfaces, creative coding, and building with AI.',
   '/blog/',
 )
