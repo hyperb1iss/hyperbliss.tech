@@ -13,20 +13,28 @@ const SITE = 'https://hyperbliss.tech';
 
 const argv = process.argv.slice(2);
 const dryRun = argv.includes('--dry-run');
-const slug = argv.find((a) => !a.startsWith('--'));
+const requested = argv.find((a) => !a.startsWith('--'));
 
 function fail(message) {
   console.error(JSON.stringify({ error: message }));
   process.exit(1);
 }
 
-if (!slug) fail('Usage: convert.js <slug> [--dry-run]');
+if (!requested) fail('Usage: convert.js <slug> [--dry-run]');
 if (!dryRun && !process.env.DEVTO_API_KEY) {
   fail('DEVTO_API_KEY not set. Get one at https://dev.to/settings/extensions');
 }
 
-const file = path.join('content/posts', `${slug}.md`);
-if (!fs.existsSync(file)) fail(`Post not found: ${file}`);
+// Post files carry a date prefix (2026.07.21_loop-engineering.md) that the
+// public URL drops, so match on the part after it. Either form works as input.
+const POSTS = 'content/posts';
+const slugOf = (name) => name.replace(/\.md$/, '').replace(/^\d{4}\.\d{2}\.\d{1,2}_/, '');
+const slug = slugOf(requested);
+const posts = fs.readdirSync(POSTS).filter((name) => name.endsWith('.md'));
+const matches = posts.filter((name) => slugOf(name) === slug);
+if (matches.length === 0) fail(`Post not found: ${slug}. Available: ${posts.map(slugOf).join(', ')}`);
+if (matches.length > 1) fail(`Slug "${slug}" matches more than one post: ${matches.join(', ')}`);
+const file = path.join(POSTS, matches[0]);
 
 const { data, content } = matter(fs.readFileSync(file, 'utf-8'));
 

@@ -52,8 +52,6 @@
   font-size: clamp(4rem, 2.4rem + 4vw, 8.4rem);
   line-height: 0.94;
   letter-spacing: -0.02em;
-  text-transform: none;
-  text-shadow: none;
   margin: 0;
   display: flex;
   flex-direction: column;
@@ -661,14 +659,11 @@
   }
 }
 
-/* Emission: body headings stay sentence case with no glow or shimmer; the
-   rules above set their face and size. This block clears the old fills, so
+/* Emission: the rules above set the body headings' face and size. This block clears the old fills, so
    the h2's line-colored ink is set after it, below. */
 .project-markdown__h1,
 .project-markdown__h2,
 .project-markdown__h3 {
-  text-transform: none;
-  text-shadow: none;
   background: none;
   -webkit-background-clip: initial;
   background-clip: initial;
@@ -725,7 +720,6 @@
   font-size: 1.25rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  text-shadow: none;
   color: var(--label, #b9b0cc);
   margin: 0 0 1.2rem;
   padding-bottom: 0.9rem;

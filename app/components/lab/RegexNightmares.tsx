@@ -87,7 +87,7 @@ const sidebarStyles = css`
 const sidebarLabelStyles = css`
   font-family: var(--font-mono);
   font-size: 1rem;
-  color: rgba(0, 255, 240, 0.4);
+  color: rgba(0, 255, 240, 0.65);
   text-transform: uppercase;
   letter-spacing: 0.15em;
   padding: var(--space-2) var(--space-2);
@@ -396,7 +396,7 @@ const dividerTitleStyles = css`
 const dividerSubStyles = css`
   font-family: var(--font-body);
   font-size: var(--text-fluid-base);
-  color: rgba(255, 255, 255, 0.4);
+  color: rgba(255, 255, 255, 0.6);
   font-style: italic;
   max-width: 500px;
   margin: 0 auto;
@@ -435,7 +435,7 @@ function DangerBar({ level }: { level: number }) {
           />
         ))}
       </div>
-      <span className={dangerLabelStyles} style={{ color: `${DANGER_COLORS[level - 1]}99` }}>
+      <span className={dangerLabelStyles} style={{ color: DANGER_COLORS[level - 1] }}>
         {labels[level - 1]}
       </span>
     </div>
@@ -476,7 +476,9 @@ function EntryCard({ entry }: { entry: RegexNightmareEntry }) {
       }}
     >
       <div className={entryHeaderStyles}>
-        <span className={entryNumberStyles}>{String(entry.id).padStart(2, '0')}</span>
+        <span aria-hidden="true" className={entryNumberStyles}>
+          {String(entry.id).padStart(2, '0')}
+        </span>
         <span className={entryEmojiStyles}>{entry.emoji}</span>
         <h2 className={entryTitleStyles}>{entry.title}</h2>
       </div>
@@ -588,7 +590,7 @@ export default function RegexNightmares() {
 
         <div className={layoutStyles}>
           <div className={sidebarTrackStyles}>
-            <nav className={sidebarStyles}>
+            <nav aria-label="Regex entries" className={sidebarStyles}>
               <div className={sidebarLabelStyles}>Entries</div>
               {mainEntries.map((e) => (
                 <button

@@ -43,7 +43,7 @@ const headerLeftStyles = css`
   gap: var(--space-2);
   font-family: var(--font-mono);
   font-size: 1.2rem;
-  color: rgba(0, 255, 240, 0.6);
+  color: rgba(0, 255, 240, 0.7);
   text-transform: uppercase;
   letter-spacing: 0.1em;
   svg { font-size: 1rem; }
@@ -57,7 +57,7 @@ const copyButtonStyles = css`
   border-radius: var(--radius-sm);
   border: 1px solid rgba(0, 255, 240, 0.15);
   background: transparent;
-  color: rgba(0, 255, 240, 0.5);
+  color: rgba(0, 255, 240, 0.7);
   font-family: var(--font-mono);
   font-size: 1rem;
   cursor: pointer;
@@ -186,7 +186,7 @@ const autoPlayButtonStyles = css`
 const stepIndicatorStyles = css`
   font-family: var(--font-mono);
   font-size: 1.2rem;
-  color: rgba(255, 255, 255, 0.4);
+  color: rgba(255, 255, 255, 0.6);
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -209,7 +209,7 @@ const progressBarStyles = css`
 const keyHintStyles = css`
   font-family: var(--font-mono);
   font-size: 1rem;
-  color: rgba(255, 255, 255, 0.2);
+  color: rgba(255, 255, 255, 0.55);
   display: flex;
   align-items: center;
   gap: var(--space-1);
@@ -328,7 +328,7 @@ export default function RegexDissector({ regex, segments }: RegexDissectorProps)
       if (idx > pos) {
         const gap = regex.slice(pos, idx)
         spans.push(
-          <span key={`gap-${i}`} style={{ color: 'rgba(255, 255, 255, 0.3)' }}>
+          <span key={`gap-${i}`} style={{ color: 'rgba(255, 255, 255, 0.55)' }}>
             {gap}
           </span>,
         )
@@ -369,7 +369,7 @@ export default function RegexDissector({ regex, segments }: RegexDissectorProps)
 
     if (pos < regex.length) {
       spans.push(
-        <span key="tail" style={{ color: 'rgba(255, 255, 255, 0.3)' }}>
+        <span key="tail" style={{ color: 'rgba(255, 255, 255, 0.55)' }}>
           {regex.slice(pos)}
         </span>,
       )

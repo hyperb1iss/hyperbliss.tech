@@ -102,7 +102,6 @@ const Column = styled.nav`
     font-size: 1.2rem;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    text-shadow: none;
     color: #b9b0cc;
     margin: 0 0 0.4rem;
   }

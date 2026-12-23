@@ -133,7 +133,6 @@ const ContactTitle = styled.h2`
   color: #b9b0cc;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  text-shadow: none;
   margin-bottom: var(--space-5);
   padding-bottom: 1rem;
   border-bottom: 1px solid rgba(244, 240, 255, 0.12);
@@ -180,7 +179,6 @@ const SkillLabel = styled.h3`
   text-transform: uppercase;
   letter-spacing: 0.08em;
   margin-bottom: var(--space-3);
-  text-shadow: none;
 `
 
 const SkillTags = styled.div`
@@ -236,8 +234,6 @@ const SectionTitle = styled.h2`
   font-size: 3rem;
   font-weight: 900;
   letter-spacing: -0.02em;
-  text-transform: none;
-  text-shadow: none;
   margin: 0;
   /* The page's title ink (violet through white to cyan), so a section title
      never reads as the same ink as the entries under it. */
@@ -293,7 +289,6 @@ const SubLabel = styled.h3`
   font-weight: 500;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  text-shadow: none;
   color: #b9b0cc;
   margin: 0 0 var(--space-3);
 `
@@ -308,8 +303,6 @@ const CompanyName = styled.h3`
   font-size: 2.2rem;
   font-weight: 800;
   letter-spacing: -0.015em;
-  text-transform: none;
-  text-shadow: none;
   color: #f6f2ff;
   margin-bottom: var(--space-1);
 
