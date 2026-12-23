@@ -11,7 +11,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { trackTerminalCommand } from '@/lib/analytics'
 import type { Broadcast, Manifest } from '@/lib/terminal/types'
 import { styled } from '../../../styled-system/jsx'
-import { type BootPhase, readBootInputs, resolveBootPhase } from './bootState'
 import CommandChips from './CommandChips'
 import CommandPalette from './CommandPalette'
 import './commands'
@@ -49,7 +48,7 @@ const Frame = styled.div`
 `
 
 // Static pre-hydration placeholder; mirrors the terminal frame to avoid layout
-// shift. No animation (the boot machine resolves motion once mounted — §5.6).
+// shift. No animation.
 const Skeleton = styled.div`
   display: flex;
   flex-direction: column;
@@ -100,14 +99,14 @@ export default function TerminalHero({ manifest, broadcast }: TerminalHeroProps)
   const handleRef = useRef<TerminalHandle | null>(null)
   const [autoFocus, setAutoFocus] = useState(false)
 
-  // Resolve the boot phase and any shared-session replay together, so the
-  // Terminal sees both at once and boots exactly once (§5.6, T4.2).
-  const [boot, setBoot] = useState<{ phase: BootPhase; replay: string[] }>({ phase: 'pending', replay: [] })
+  // Undefined until the URL is read, so the console never prints its welcome
+  // ahead of a shared session.
+  const [replay, setReplay] = useState<string[]>()
   useEffect(() => {
     // A hash that names an element on the page is an anchor link, not a session.
     const hash = window.location.hash
     const isAnchor = hash.length > 1 && document.getElementById(safeDecode(hash.slice(1))) !== null
-    setBoot({ phase: resolveBootPhase(readBootInputs()), replay: isAnchor ? [] : decodeSession(hash) })
+    setReplay(isAnchor ? [] : decodeSession(hash))
   }, [])
 
   // File bodies are fetched under the manifest's content version, so a deploy
@@ -166,14 +165,13 @@ export default function TerminalHero({ manifest, broadcast }: TerminalHeroProps)
       <Frame>
         <Terminal
           autoFocusInput={autoFocus}
-          bootPhase={boot.phase}
           broadcast={broadcast}
           footer={<CommandChips onCategory={trackTerminalCommand} onRun={runChip} />}
           handleRef={handleRef}
           manifest={manifest}
           onCommandCategory={trackTerminalCommand}
           onNavigate={onNavigate}
-          replayCommands={boot.replay.length > 0 ? boot.replay : undefined}
+          replayCommands={replay}
           shellRunner={shellSession.runShell}
         />
       </Frame>

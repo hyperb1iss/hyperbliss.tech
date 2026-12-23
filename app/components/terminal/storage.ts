@@ -1,7 +1,7 @@
 // Safe storage wrappers. Private-mode Safari and locked-down browsers throw on
 // access to localStorage/sessionStorage; every call is guarded so the terminal
 // degrades to in-memory behavior instead of crashing. Shared by history (§5.7)
-// and the boot state machine (§5.6).
+// and the theme.
 
 function get(store: 'local' | 'session', key: string): string | null {
   try {

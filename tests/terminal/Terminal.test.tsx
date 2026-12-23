@@ -111,14 +111,13 @@ describe('Terminal', () => {
     expect(input).toHaveValue('hello')
   })
 
-  it('runs the boot finale exactly once, even under StrictMode', async () => {
+  it('prints the welcome exactly once, even under StrictMode', async () => {
     render(
       <StrictMode>
-        <Terminal bootPhase="skip-to-end" broadcast={testBroadcast} manifest={testManifest} />
+        <Terminal broadcast={testBroadcast} manifest={testManifest} replayCommands={[]} />
       </StrictMode>,
     )
-    // The finale paints the status console; StrictMode's double effect-invoke
-    // must not duplicate it.
+    // StrictMode's double effect-invoke must not duplicate it.
     await waitFor(() => expect(screen.getAllByRole('img', { name: 'Hyperbliss' }).length).toBeGreaterThan(0))
     expect(screen.getAllByRole('img', { name: 'Hyperbliss' })).toHaveLength(1)
   })
@@ -130,16 +129,23 @@ describe('Terminal', () => {
     registry.register({ name: 'neofetch', run: neofetch, summary: 'sys' })
     registry.register({ name: 'projects', run: projects, summary: 'p' })
     render(
-      <Terminal
-        bootPhase="skip-to-end"
-        broadcast={testBroadcast}
-        manifest={testManifest}
-        registry={registry}
-        replayCommands={['projects']}
-      />,
+      <Terminal broadcast={testBroadcast} manifest={testManifest} registry={registry} replayCommands={['projects']} />,
     )
     await waitFor(() => expect(projects).toHaveBeenCalled())
     expect(neofetch).not.toHaveBeenCalled()
+  })
+
+  it('prints nothing until the caller has read the URL, then only the shared session', async () => {
+    const registry = new Registry()
+    registry.register({ name: 'projects', run: () => text('PROJ'), summary: 'p' })
+    const props = { broadcast: testBroadcast, manifest: testManifest, registry }
+    const { rerender } = render(<Terminal {...props} />)
+    await Promise.resolve()
+    expect(screen.getByRole('log')).toBeEmptyDOMElement()
+
+    rerender(<Terminal {...props} replayCommands={['projects']} />)
+    await waitFor(() => expect(screen.getByText('PROJ')).toBeInTheDocument())
+    expect(screen.queryByRole('img', { name: 'Hyperbliss' })).not.toBeInTheDocument()
   })
 
   it('assigns unique log keys when a command prints many lines in one tick', async () => {
