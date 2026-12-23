@@ -37,7 +37,7 @@ const headerStyles = css`
   border-bottom: 1px solid rgba(255, 117, 216, 0.08);
   font-family: var(--font-mono);
   font-size: 1.2rem;
-  color: rgba(255, 117, 216, 0.6);
+  color: rgba(255, 117, 216, 0.8);
   text-transform: uppercase;
   letter-spacing: 0.1em;
   svg { font-size: 1rem; }
@@ -71,7 +71,7 @@ const inputStyles = css`
   }
 
   &::placeholder {
-    color: rgba(255, 255, 255, 0.2);
+    color: rgba(255, 255, 255, 0.55);
     font-style: italic;
   }
 `
@@ -110,7 +110,7 @@ const statsRowStyles = css`
   margin-bottom: var(--space-4);
   font-family: var(--font-mono);
   font-size: 1.1rem;
-  color: rgba(255, 255, 255, 0.4);
+  color: rgba(255, 255, 255, 0.6);
 
   span {
     display: flex;
@@ -142,7 +142,7 @@ const groupTagStyles = css`
 const presetsLabelStyles = css`
   font-family: var(--font-mono);
   font-size: 1.1rem;
-  color: rgba(255, 255, 255, 0.3);
+  color: rgba(255, 255, 255, 0.55);
   text-transform: uppercase;
   letter-spacing: 0.1em;
   margin-bottom: var(--space-2);
@@ -279,9 +279,9 @@ export default function RegexTester({
 
   const renderHighlighted = useCallback(() => {
     if (!hasInteracted)
-      return <span style={{ color: 'rgba(255,255,255,0.2)', fontStyle: 'italic' }}>type to see matches...</span>
+      return <span style={{ color: 'rgba(255, 255, 255, 0.55)', fontStyle: 'italic' }}>type to see matches...</span>
     if (!evaluation || evaluation.matches.length === 0) {
-      return <span style={{ color: 'rgba(255, 255, 255, 0.5)' }}>{input}</span>
+      return <span style={{ color: 'rgba(255, 255, 255, 0.55)' }}>{input}</span>
     }
 
     const parts: React.ReactNode[] = []
@@ -290,7 +290,7 @@ export default function RegexTester({
       const match = evaluation.matches[mi]
       if (match.start > pos) {
         parts.push(
-          <span key={`t-${mi}`} style={{ color: 'rgba(255, 255, 255, 0.5)' }}>
+          <span key={`t-${mi}`} style={{ color: 'rgba(255, 255, 255, 0.55)' }}>
             {input.slice(pos, match.start)}
           </span>,
         )
@@ -317,7 +317,7 @@ export default function RegexTester({
     }
     if (pos < input.length) {
       parts.push(
-        <span key="tail" style={{ color: 'rgba(255, 255, 255, 0.5)' }}>
+        <span key="tail" style={{ color: 'rgba(255, 255, 255, 0.55)' }}>
           {input.slice(pos)}
         </span>,
       )
