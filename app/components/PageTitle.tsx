@@ -25,8 +25,6 @@ const titleStyles = css`
   font-size: clamp(3.6rem, 2.4rem + 2.6vw, 6.4rem);
   line-height: 0.96;
   letter-spacing: -0.02em;
-  text-transform: none;
-  text-shadow: none;
   margin: 0;
   text-wrap: balance;
 `

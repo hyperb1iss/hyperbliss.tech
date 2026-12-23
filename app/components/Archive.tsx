@@ -17,7 +17,6 @@ const YearMarker = styled.h2`
   font-size: 1.2rem;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  text-shadow: none;
   color: var(--silk-quantum-purple);
   margin: 4.8rem 0 2.4rem;
 

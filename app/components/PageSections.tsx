@@ -40,7 +40,6 @@ export const Heading = styled.h2`
   font-size: 1.3rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  text-shadow: none;
   margin: 0 0 2rem;
   display: flex;
   align-items: center;

@@ -75,7 +75,6 @@
   font-size: 1.15rem;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  text-shadow: none;
   color: var(--silk-quantum-purple);
   margin: 0 0 1.2rem;
   padding-bottom: 0.9rem;
@@ -136,7 +135,6 @@
   font-size: 1.2rem;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  text-shadow: none;
   color: var(--silk-quantum-purple);
   margin: 0;
 }
@@ -222,8 +220,6 @@
   font-size: clamp(3.6rem, 2.4rem + 3vw, 7.2rem);
   line-height: 0.98;
   letter-spacing: -0.02em;
-  text-transform: none;
-  text-shadow: none;
   text-align: left;
   margin: 0;
   text-wrap: balance;
