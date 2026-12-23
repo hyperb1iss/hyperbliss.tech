@@ -252,6 +252,31 @@ export default function TerminalConsole({ manifest, broadcast }: TerminalConsole
     }
   }, [session, tools])
 
+  // window.hyperbliss, for whoever has the browser's console open. Its own
+  // chunk, fetched when the page has nothing better to do.
+  useEffect(() => {
+    let cancelled = false
+    const install = async () => {
+      const { installDevtools } = await import('./devtools')
+      if (cancelled) return
+      installDevtools({
+        execShell: session.shell.execShell,
+        manifest,
+        run: async (line) => {
+          open()
+          return (await session.ready()).run(line)
+        },
+        setOpen: (next) => (next ? open() : close()),
+        tools,
+      })
+    }
+    const idle = window.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 1))
+    idle(() => void install())
+    return () => {
+      cancelled = true
+    }
+  }, [close, manifest, open, session, tools])
+
   // The backtick drops the console, as it has since Quake. Escape puts it back,
   // because inside the shell a backtick is just a backtick.
   useEffect(() => {

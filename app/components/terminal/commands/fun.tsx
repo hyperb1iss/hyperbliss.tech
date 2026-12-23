@@ -117,6 +117,19 @@ registry.register({
 })
 
 registry.register({
+  aliases: ['warp'],
+  group: 'fun',
+  hidden: true,
+  name: 'hyperspace',
+  run: async (args) => {
+    const { activate } = await import('@/lib/hyperspace')
+    return text(activate(Number(args[0]) || undefined), 'system')
+  },
+  summary: 'fall through the hypercube',
+  usage: 'hyperspace [seconds]',
+})
+
+registry.register({
   aliases: ['hi', 'hey'],
   group: 'fun',
   hidden: true,

@@ -37,6 +37,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       lang="en"
     >
       <head>
+        {/* Chrome keeps WebMCP behind an origin trial; the token turns it on for this host. */}
+        {process.env.WEBMCP_ORIGIN_TRIAL && <meta content={process.env.WEBMCP_ORIGIN_TRIAL} httpEquiv="origin-trial" />}
         <StructuredData data={structuredData} />
       </head>
       <body>{children}</body>

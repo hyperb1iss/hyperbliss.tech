@@ -33,6 +33,7 @@ describe('TerminalConsole', () => {
     installModelContext(undefined)
     vi.unstubAllEnvs()
     vi.restoreAllMocks()
+    delete window.hyperbliss
   })
 
   it('offers its tools while the console is still closed, and withdraws them on unmount', async () => {
@@ -73,5 +74,13 @@ describe('TerminalConsole', () => {
     expect(handle()).toHaveAttribute('aria-expanded', 'true')
     fireEvent.keyDown(document.body, { key: 'Escape' })
     expect(handle()).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('puts the same tools on window.hyperbliss, WebMCP or not', async () => {
+    mount()
+    await waitFor(() => expect(window.hyperbliss).toBeDefined(), { timeout: 5000 })
+    await expect(window.hyperbliss?.tools.list_content({ kind: 'lab' })).resolves.toMatchObject({
+      entries: [expect.objectContaining({ title: 'Regex Nightmares' })],
+    })
   })
 })
