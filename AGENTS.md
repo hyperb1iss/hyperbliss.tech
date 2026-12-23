@@ -8,7 +8,7 @@ independent open source software company. It presents the products
 language called Emission. The header carries a living particle system
 (CyberScape), and a pull-down terminal console sits on every page.
 
-**Tech Stack**: Next.js (App Router, a canary release), React, TypeScript,
+**Tech Stack**: Next.js (App Router), React, TypeScript,
 Panda CSS (zero-runtime CSS-in-JS), Canvas2D with gl-matrix. Exact versions
 live in `package.json`; do not copy them here. **Deployment**: Netlify
 
