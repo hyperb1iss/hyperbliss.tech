@@ -269,7 +269,8 @@ export default function Terminal({
   const cwdRef = useRef(kept.cwd)
   cwdRef.current = cwd
   const historyRef = useRef<History>(new History())
-  const runRef = useRef<(line: string) => Promise<void>>(async () => {})
+  /** Runs a line and resolves to the ids of the rows it printed. */
+  const runRef = useRef<(line: string) => Promise<number[]>>(async () => [])
   const activeControllersRef = useRef<Set<AbortController>>(new Set())
 
   const paths = useMemo(() => fsPaths(manifest), [manifest])
@@ -292,6 +293,7 @@ export default function Terminal({
       kept.lastId += 1
       const id = kept.lastId
       setLog((prev) => appendEntry(prev, { id, node, stream }))
+      return id
     },
     [kept],
   )
@@ -314,7 +316,7 @@ export default function Terminal({
     async (raw: string) => {
       if (raw.trim().length === 0) {
         pushEntry(<PromptLabel cwd={cwdRef.current} />, 'input')
-        return
+        return []
       }
       pushEntry(
         <Row>
@@ -328,6 +330,7 @@ export default function Terminal({
       const controller = new AbortController()
       activeControllersRef.current.add(controller)
 
+      const printed: number[] = []
       const ctx = createContext({
         broadcast,
         clear,
@@ -338,9 +341,13 @@ export default function Terminal({
           if (onNavigate) onNavigate(href)
           else if (typeof window !== 'undefined') window.location.assign(href)
         },
-        print: pushEntry,
+        print: (node, stream) => {
+          printed.push(pushEntry(node, stream))
+        },
         registry,
-        run,
+        run: async (line) => {
+          printed.push(...(await run(line)))
+        },
         setCwd,
         setTheme: applyTerminalTheme,
         signal: controller.signal,
@@ -355,6 +362,7 @@ export default function Terminal({
         trace('shell', raw, start)
         activeControllersRef.current.delete(controller)
       }
+      return printed
     },
     [broadcast, clear, manifest, onCommandCategory, onNavigate, pushEntry, registry, run, shellRunner, tools],
   )
@@ -388,20 +396,24 @@ export default function Terminal({
   }, [autoFocusInput])
 
   // Reading the rows back gives whoever asked exactly what the visitor sees,
-  // whether a command printed text or drew something.
+  // whether a command printed text or drew something. Only its own rows, because
+  // the visitor or another caller may be running something at the same time.
   const runAndRead = useCallback(
     async (line: string) => {
-      const before = kept.lastId
-      await run(line)
-      // Printing only queues the rows; wait for React to put them in the log.
-      await new Promise((resolve) => setTimeout(resolve, 0))
-      return [...(logRef.current?.querySelectorAll<HTMLElement>('[data-entry]') ?? [])]
-        .filter((row) => Number(row.dataset.entry) > before && row.dataset.stream !== 'input')
-        .map((row) => (row.innerText ?? row.textContent ?? '').trimEnd())
+      const printed = await run(line)
+      const row = (id: number) => logRef.current?.querySelector<HTMLElement>(`[data-entry="${id}"]`)
+      // Printing only queues the rows, so wait for React to put the last one in
+      // the log. It may never come, if the console closed or the log was cleared.
+      const last = printed.at(-1)
+      for (let tries = 0; last !== undefined && !row(last) && tries < 20; tries++)
+        await new Promise((resolve) => setTimeout(resolve, 10))
+      return printed
+        .map((id) => row(id))
+        .map((el) => (el?.innerText ?? el?.textContent ?? '').trimEnd())
         .filter(Boolean)
         .join('\n')
     },
-    [kept, run],
+    [run],
   )
 
   useEffect(() => {

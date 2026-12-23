@@ -4,7 +4,7 @@ import { StrictMode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { Registry } from '@/components/terminal/registry'
 import { text } from '@/components/terminal/render'
-import Terminal from '@/components/terminal/Terminal'
+import Terminal, { type TerminalHandle } from '@/components/terminal/Terminal'
 import { testBroadcast, testManifest } from './_harness'
 
 function setup() {
@@ -41,6 +41,31 @@ describe('Terminal', () => {
     expect(within(log).getAllByText('hello').length).toBeGreaterThan(0)
     // input is cleared after submit
     expect(input).toHaveValue('')
+  })
+
+  it('hands each caller only what its own command printed', async () => {
+    const registry = new Registry()
+    const say = (name: string, after: number) =>
+      registry.register({
+        name,
+        run: async (_args, ctx) => {
+          ctx.print(text(`${name} one`))
+          await new Promise((resolve) => setTimeout(resolve, after))
+          return text(`${name} two`)
+        },
+        summary: name,
+      })
+    say('slow', 30)
+    say('quick', 5)
+    const handleRef: { current: TerminalHandle | null } = { current: null }
+    render(<Terminal broadcast={testBroadcast} handleRef={handleRef} manifest={testManifest} registry={registry} />)
+
+    // Outside act, because the terminal waits for React to commit on its own.
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', false)
+    const [slow, quick] = await Promise.all([handleRef.current?.run('slow'), handleRef.current?.run('quick')])
+    vi.unstubAllGlobals()
+    expect(slow).toBe('slow one\nslow two')
+    expect(quick).toBe('quick one\nquick two')
   })
 
   it('suggests a near command for typos', async () => {

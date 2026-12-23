@@ -20,10 +20,8 @@ describe('console session', () => {
       render(
         <Terminal
           broadcast={testBroadcast}
+          handleRef={s.handle}
           manifest={testManifest}
-          ref={(h) => {
-            s.handle.current = h
-          }}
           registry={registry}
           scrollback={s.scrollback}
         />,
@@ -32,7 +30,9 @@ describe('console session', () => {
     const first = open()
     await userEvent.type(screen.getByLabelText(/terminal input/i), 'hello{Enter}')
     await waitFor(() => expect(screen.getByText('hi there')).toBeInTheDocument())
+    expect(s.handle.current).not.toBeNull()
     first.unmount()
+    expect(s.handle.current).toBeNull()
 
     s.echoAgent('search_content rust')
     open()
