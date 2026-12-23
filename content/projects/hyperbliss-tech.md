@@ -13,9 +13,9 @@ The implementation combines Next.js and React with Panda CSS and Framer Motion. 
 
 ## A world drawn in particles
 
-CyberScape gives the header its moving backdrop. Geometric particles inhabit a simulated three-dimensional space, projected onto a Canvas 2D surface. Pointer interaction influences their movement, while connections and glitch effects add texture to the scene.
+CyberScape gives the header its moving backdrop. Small lights drift across a Canvas 2D surface and link to their neighbors in a mesh whose lines never cross. Pulses of light run along those links. When one reaches a wireframe solid, the solid lights up and reshapes itself into the next one along a continuous path from tetrahedron to dodecahedron. Lights lean toward your pointer, and a click sends a wave through the whole band.
 
-Under the animation, an octree organizes nearby objects for collision work. Frustum culling identifies what is in view, and performance monitoring informs the simulation's behavior. The rendering work brings graphics techniques into an ordinary browser canvas, with the controls needed to manage a scene that keeps moving while someone reads.
+Under the animation, the simulation runs on real time instead of frames, so it moves the same way on any display. It slows down when nobody is interacting, keeps clear space around the logo and navigation, and lowers its own resolution if a device can't keep up. Visitors who ask their system for reduced motion get a single still frame.
 
 ## More than one way to explore
 

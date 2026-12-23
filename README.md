@@ -20,9 +20,9 @@ field. A place for nerds, ADHD catgirls, and magical creatures.
 
 ## 🌌 What's Inside
 
-- 🌠 **CyberScape**: A custom Canvas2D particle system with 3D projections,
-  wireframe shapes, glitch effects, and chromatic aberration, all reacting to
-  your cursor
+- 🌠 **CyberScape**: A custom Canvas2D light field where pulses travel a living
+  mesh, wireframe solids morph into each other, and everything reacts to your
+  cursor
 - 📜 **Blog**: Technical deep-dives on creative coding, terminal design, AI
   agent orchestration, and the demoscene
 - 🔧 **Products**: Hypercolor, Sibyl, unifly, and the open source around them,
@@ -88,11 +88,13 @@ styled-system/        Panda CSS generated styles
 
 ## 🌠 CyberScape
 
-The header isn't just a gradient. It's a custom particle system with roots in
-the 8-bit demoscene: gl-matrix for 3D math, Canvas2D for rendering, particles
-that drift and connect, wireframe shapes that rotate in space, glitch effects
-that fire at random, and chromatic aberration for that authentic CRT feel. The
-whole thing adapts to screen size and device capability, so it looks good
+The header isn't just a gradient. It's a custom light field with roots in the
+8-bit demoscene: Canvas2D and a little hand-written 3D math, no libraries.
+Lights drift and link into a mesh that never crosses itself. Pulses run along
+the links, and when one reaches a wireframe solid, the solid lights up and
+morphs into the next: tetrahedron, octahedron, icosahedron, cuboctahedron, cube,
+dodecahedron, and back. Click anywhere in the band to send a wave through it.
+The whole thing adapts to screen size and device capability, so it looks good
 everywhere without melting your phone.
 
 ## 📝 Content

@@ -141,7 +141,7 @@ const Logo: React.FC = () => {
   return (
     <LogoContainer>
       <LogoLink href="/" onClick={handleNavigation} ref={logoRef}>
-        <LogoWrapper>
+        <LogoWrapper data-quiet={true}>
           <Image
             alt="hyperbliss"
             className={logoImageStyles}

@@ -72,7 +72,8 @@ const NavOverlay = styled.div`
   border-top: 1px solid rgba(148, 163, 184, 0.06);
   border-bottom: 1px solid rgba(148, 163, 184, 0.03);
   pointer-events: none;
-  z-index: 0;
+  /* Behind the canvas: it tints the band without dimming the lights in it */
+  z-index: -1;
 `
 
 const NavShadow = styled.div`
@@ -113,17 +114,8 @@ const canvasStyles = css`
   height: 100%;
   pointer-events: none;
   z-index: -1;
-  mix-blend-mode: screen;
-  filter: saturate(1.15) brightness(1.05);
   background: linear-gradient(180deg, rgba(20, 7, 43, 0.7) 0%, rgba(10, 5, 18, 0.15) 60%, transparent 100%);
   will-change: opacity;
-
-  @media (max-width: 768px) {
-    /* Reduce GPU load on mobile - disable blend mode and filters */
-    mix-blend-mode: normal;
-    filter: none;
-    opacity: 0.7;
-  }
 `
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -152,19 +144,14 @@ const Header: React.FC = () => {
 
     const startCyberScape = async () => {
       if (cancelled) return
-      if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return
-
       const mod = await import('../cyberscape/CyberScape')
       if (cancelled) return
 
       cyberScapeRef.current = mod
 
       if (canvasRef.current && navRef.current) {
-        cleanupCanvas = mod.initializeCyberScape(
-          canvasRef.current,
-          navRef.current as unknown as HTMLAnchorElement,
-          navRef.current as HTMLElement,
-        )
+        const still = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false
+        cleanupCanvas = mod.initializeCyberScape(canvasRef.current, navRef.current, { still })
       }
     }
 
@@ -268,6 +255,7 @@ const Header: React.FC = () => {
         height: navHeight,
       }}
     >
+      <NavOverlay aria-hidden="true" />
       <motion.canvas
         animate={{ opacity: 1 }}
         className={canvasStyles}
@@ -275,7 +263,6 @@ const Header: React.FC = () => {
         ref={canvasRef}
         transition={{ delay: isInitialLoad ? 0.2 : 0, duration: isInitialLoad ? 0.8 : 0 }}
       />
-      <NavOverlay aria-hidden="true" />
       <NavShadow aria-hidden="true" />
       <NavContent>
         <Logo />

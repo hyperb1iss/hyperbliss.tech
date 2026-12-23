@@ -9,21 +9,25 @@ language called Emission. The header carries a living particle system
 (CyberScape), and a pull-down terminal console sits on every page.
 
 **Tech Stack**: Next.js (App Router), React, TypeScript,
-Panda CSS (zero-runtime CSS-in-JS), Canvas2D with gl-matrix. Exact versions
-live in `package.json`; do not copy them here. **Deployment**: Netlify
+Panda CSS (zero-runtime CSS-in-JS), Canvas2D. Exact versions live in `package.json`; do not copy them here. **Deployment**: Netlify
 
 ## 🎯 Current State
 
-### CyberScape 1.0 (Production)
+### CyberScape 2.0
 
-- Canvas2D particle system with 3D projections using gl-matrix
-- Interactive particles responding to mouse/touch
-- Multiple shapes (cubes, pyramids, octahedrons)
-- Glitch effects and datastream, all on the SilkCircuit palette
+- A field of lights joined by a mesh whose links never cross, drawn in Canvas2D
+  with no 3D library
+- Pulses of light travel the links; one that reaches a wireframe solid lights it
+  and turns it into its neighbour (the five Platonic solids and the
+  cuboctahedron, on one continuous path)
+- Colour comes from position, cyan by the logo to pink by the nav, and drifts
+- Elements marked `data-quiet` (logo, nav, menu button) keep calm space around
+  them
+- Hover, click, and nav links all move light; a rare glitch crosses the band
 - Time-based stepping (identical motion at 30, 60, or 120Hz) with an
   energy clock that calms the field when nobody is over the band
-- Spatial partitioning with Octree for collision detection
-- Performance-adaptive particle counts
+- Lowers resolution and light count when frames run slow, if that helps
+- One settled still frame under `prefers-reduced-motion`
 
 ### Site Structure
 
@@ -126,7 +130,9 @@ pnpm format          # Biome + Prettier formatting
 
 ### Core Systems
 
-- `app/cyberscape/CyberScape.ts` — Header particle system
+- `app/cyberscape/` — The header's light field. `CyberScape.ts` owns the canvas,
+  input, and clock; `scene.ts` is the simulation (no DOM, so tests can step it);
+  `render.ts` draws it; `solids.ts` holds the wireframe geometry
 - `app/components/front/` — Front page (hero, product chapters, lead story, feed)
 - `app/components/terminal/` — Pull-down console and its commands
 - `app/components/terminal/session.tsx`: One shell and scrollback per tab,
@@ -200,7 +206,7 @@ pnpm format          # Biome + Prettier formatting
 ## 📊 Performance Targets
 
 - **Frame Rate**: 60fps, including with the console open
-- **Particle Count**: adapts to the device (`app/cyberscape/CyberScapeConfig.ts`)
+- **CyberScape**: adapts to the device (`QUALITY` in `app/cyberscape/CyberScape.ts`)
 - **Motion**: every looping animation honors `prefers-reduced-motion`, and
   anything that animates forever stays on the compositor or pauses off screen
 
