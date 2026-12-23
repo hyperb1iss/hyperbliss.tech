@@ -4,8 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Broadcast, Manifest } from '@/lib/terminal/types'
 import { styled } from '../../../styled-system/jsx'
 import { categoryOf } from './analytics'
-import { runBootSequence } from './boot'
-import { type BootPhase, markVisited } from './bootState'
 import { complete, fsPaths } from './complete'
 import { createContext } from './context'
 import { execute, type ShellRunner } from './executor'
@@ -241,19 +239,19 @@ export interface TerminalProps {
   broadcast: Broadcast
   registry?: CommandRegistry
   shellRunner?: ShellRunner
-  /** Output present before any input (boot banner / neofetch — P3). */
-  initialLog?: LogEntry[]
   /** Don't steal focus on mount (mobile: avoid popping the soft keyboard). */
   autoFocusInput?: boolean
   /** Fired with a coarse command category for analytics (never raw input). */
   onCommandCategory?: (category: string) => void
   /** Client-side deep-link navigation; defaults to a full navigation. */
   onNavigate?: (href: string) => void
-  /** Boot phase (§5.6). Undefined skips the boot entirely (tests). */
-  bootPhase?: BootPhase
-  /** Commands to replay after boot (shared-session URL — T4.2). */
+  /**
+   * What the console opens with: the commands of a shared-session URL, or an
+   * empty list for the welcome. Undefined prints nothing, so a caller can hold
+   * the console until it has read the URL.
+   */
   replayCommands?: string[]
-  /** Imperative handle (chips / boot sequence drive the terminal through this). */
+  /** Imperative handle (chips, the palette, and agent tools drive the terminal through this). */
   handleRef?: { current: TerminalHandle | null }
   /** Rendered inside the frame under the prompt (the quick command keys). */
   footer?: React.ReactNode
@@ -268,25 +266,21 @@ export default function Terminal({
   broadcast,
   registry = sharedRegistry,
   shellRunner,
-  initialLog = [],
   autoFocusInput = false,
   onCommandCategory,
   onNavigate,
-  bootPhase,
   replayCommands,
   handleRef,
   footer,
 }: TerminalProps) {
-  const [log, setLog] = useState<LogEntry[]>(initialLog)
+  const [log, setLog] = useState<LogEntry[]>([])
   const [input, setInput] = useState('')
   const [focused, setFocused] = useState(false)
   const [cwd, setCwd] = useState('/')
 
   const inputRef = useRef<HTMLInputElement>(null)
   const logRef = useRef<HTMLDivElement>(null)
-  // Seed above the highest seeded id so boot-provided initialLog entries (P3)
-  // can't collide with runtime-generated ids.
-  const idRef = useRef(initialLog.reduce((max, e) => Math.max(max, e.id), 0))
+  const idRef = useRef(0)
   // The shell owns authoritative cwd via session env; this mirror drives the
   // prompt display and is kept in sync through ctx.setCwd.
   const cwdRef = useRef('/')
@@ -426,28 +420,29 @@ export default function Terminal({
     }
   }, [handleRef, printAgentInput, pushEntry, run])
 
-  // Boot sequence (§5.6). Runs once the phase resolves; the full boot is
-  // skippable via any key/pointer. markVisited fires here (not at resolve) so
-  // strict-mode's double effect-invoke can't race first-visit detection.
+  // Open on the welcome, or replay a shared session.
   useEffect(() => {
-    if (!bootPhase || bootPhase === 'pending') return
+    if (!replayCommands) return
     let cancelled = false
-    markVisited()
-    const finale = async () => {
-      if (replayCommands && replayCommands.length > 0) {
-        for (const cmd of replayCommands) {
-          if (cancelled) return
-          await run(cmd)
-        }
+    const open = async () => {
+      // Yield once before the first paint so React strict-mode's double effect-
+      // invoke (dev) cancels the first run before it prints anything.
+      await Promise.resolve()
+      if (cancelled) return
+      if (replayCommands.length === 0) {
+        pushEntry(<StatusBoard />)
         return
       }
-      pushEntry(<StatusBoard />)
+      for (const cmd of replayCommands) {
+        if (cancelled) return
+        await run(cmd)
+      }
     }
-    void runBootSequence({ finale, isCancelled: () => cancelled, phase: bootPhase })
+    void open()
     return () => {
       cancelled = true
     }
-  }, [bootPhase, pushEntry, run, replayCommands])
+  }, [pushEntry, run, replayCommands])
 
   const submit = useCallback(
     (e: React.FormEvent) => {
