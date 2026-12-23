@@ -51,6 +51,9 @@ export interface Solid {
   patience: number
   turnX: number
   turnY: number
+  /** Extra spin left over from the pointer brushing past, in radians per second. */
+  tumbleX: number
+  tumbleY: number
   frame: SolidFrame
 }
 
@@ -95,7 +98,7 @@ export interface Pointer {
   over: boolean
   x: number
   y: number
-  /** How far it has moved since the last step, for batting solids around. */
+  /** How far it has moved since the last step, for spinning solids it brushes past. */
   flickX: number
   flickY: number
 }
@@ -272,6 +275,8 @@ export function populate(scene: Scene): void {
       speed: 0,
       swing: 0.2 + ((i * 0.37) % 1) * 0.14,
       to: start,
+      tumbleX: 0,
+      tumbleY: 0,
       turnX: i * 1.3,
       turnY: i * 0.8,
     }
@@ -320,16 +325,25 @@ function moveSolid(scene: Scene, light: Light, solid: Solid, dt: number, moving:
   const size = solid.size * (0.6 + light.depth * 0.7) * clamp(scene.height / 110, 0.85, 1.5)
   solid.radius += (size - solid.radius) * settle(dt, 0.25)
 
+  // The pointer draws them in. Brushing past one spins it like a globe and
+  // barely moves it: anything stronger clears the band in a few swipes
   const { pointer } = scene
-  if (pointer.over && Math.hypot(pointer.x - light.sx, pointer.y - light.sy) < solid.radius + 24) {
-    light.pushX = clamp(light.pushX + pointer.flickX * 5, -320, 320)
-    light.pushY = clamp(light.pushY + pointer.flickY * 3, -140, 140)
-    if (Math.abs(pointer.flickX) > 2) solid.direction = pointer.flickX > 0 ? 1 : -1
+  let near = 0
+  if (pointer.over) {
+    near = lean(light, pointer.x, pointer.y, 230, solid.radius + 14, 30 * dt)
+    if (Math.hypot(pointer.x - light.sx, pointer.y - light.sy) < solid.radius + 20) {
+      solid.tumbleY = clamp(solid.tumbleY + pointer.flickX * 0.05, -7, 7)
+      solid.tumbleX = clamp(solid.tumbleX - pointer.flickY * 0.05, -7, 7)
+      light.pushX = clamp(light.pushX + pointer.flickX * 0.3, -40, 40)
+    }
   }
+  const slowing = Math.exp(-dt / 0.9)
+  solid.tumbleX *= slowing
+  solid.tumbleY *= slowing
 
   // Nobody can see one behind the logo or the nav, so it does not dawdle there
   const hidden = scene.zones.some(({ left, width }) => light.x > left && light.x < left + width)
-  const cruise = (hidden ? 90 : 20 + light.depth * 26) * solid.direction
+  const cruise = (hidden ? 90 : (20 + light.depth * 26) * (1 - near * 0.8)) * solid.direction
   solid.speed += (cruise - solid.speed) * settle(dt, 0.9)
   light.x += solid.speed * moving + light.pushX * dt
   const sway = Math.max(6, scene.height / 2 - solid.radius * 0.7)
@@ -342,9 +356,9 @@ function moveSolid(scene: Scene, light: Light, solid: Solid, dt: number, moving:
     light.life = 0
   }
 
-  const spin = moving * (1 + light.heat * 2.2 + Math.hypot(light.pushX, light.pushY) / 45)
-  solid.turnY += 0.42 * spin * solid.direction
-  solid.turnX += (0.14 + solid.swing * 0.5) * spin
+  const spin = moving * (1 + light.heat * 2.2)
+  solid.turnY += 0.42 * spin * solid.direction + solid.tumbleY * dt
+  solid.turnX += (0.14 + solid.swing * 0.5) * spin + solid.tumbleX * dt
 
   solid.sinceChange += moving
   if (solid.changing < 1) {
@@ -599,13 +613,12 @@ function moveWaves(scene: Scene, dt: number): void {
       if (distance <= before || distance > wave.radius) continue
       light.heat = Math.max(light.heat, 0.45 + power * 0.55)
       if (distance > 0) {
-        light.pushX += (dx / distance) * 130 * power
-        light.pushY += (dy / distance) * 70 * power
+        // Capped, so a flurry of clicks jostles the field instead of emptying it
+        const most = light.solid ? 45 : 90
+        light.pushX = clamp(light.pushX + (dx / distance) * 80 * power, -most, most)
+        light.pushY = clamp(light.pushY + (dy / distance) * 45 * power, -most, most)
       }
-      if (light.solid) {
-        light.solid.direction = dx < 0 ? -1 : 1
-        changeSolid(light.solid)
-      }
+      if (light.solid) changeSolid(light.solid)
     }
   }
 }

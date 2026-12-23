@@ -25,7 +25,10 @@ Panda CSS (zero-runtime CSS-in-JS), Canvas2D. Exact versions live in `package.js
   three colours are always on screen together
 - Elements marked `data-quiet` (logo, nav, menu button) keep calm space around
   them
-- Hover, click, and nav links all move light; a rare glitch crosses the band
+- The pointer gathers lights and solids and spins the ones it brushes past. It
+  never throws them: strong pushes empty the band within a few swipes
+- Clicks send a wave, hovered nav links draw lights in, and a rare glitch
+  crosses the band
 - Time-based stepping (identical motion at 30, 60, or 120Hz) with an
   energy clock that calms the field when nobody is over the band
 - Lowers resolution and light count when frames run slow, if that helps

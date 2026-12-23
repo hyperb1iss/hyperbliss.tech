@@ -185,18 +185,60 @@ describe('CyberScape scene', () => {
     expect(Math.abs(a.pushX)).toBeLessThan(Math.abs(pushed))
   })
 
-  it('lets the pointer bat a solid away', () => {
-    const scene = createScene(DESKTOP)
-    run(scene, 1)
-    const [light] = solidLights(scene)
-    const start = light.x
-    Object.assign(scene.pointer, { flickX: 30, over: true, x: light.sx, y: light.sy })
-    stepScene(scene, 1 / 60)
-    expect(scene.pointer.flickX).toBe(0)
-    scene.pointer.over = false
-    run(scene, 1)
-    expect(light.x - start).toBeGreaterThan(50)
-    expect(light.solid?.direction).toBe(1)
+  describe('the pointer and the solids', () => {
+    /** How far each solid ends up from where it would have been if left alone. */
+    const strayed = (disturb: (scene: Scene) => void) => {
+      const scene = createScene(DESKTOP)
+      run(scene, 2)
+      const alone = structuredClone(scene)
+      disturb(scene)
+      run(scene, 1.5)
+      while (alone.clock < scene.clock - 0.001) stepScene(alone, 1 / 60)
+      const wrap = DESKTOP.width + 100
+      return solidLights(scene).map((light, i) => {
+        const gap = Math.abs(light.x - solidLights(alone)[i].x)
+        return Math.min(gap, Math.abs(gap - wrap))
+      })
+    }
+
+    it('spins a solid it brushes past instead of throwing it', () => {
+      const spins: number[] = []
+      const distances = strayed((scene) => {
+        // Three hard swipes across the whole band, a tenth of a second each
+        for (let step = 0; step < 18; step++) {
+          const along = (step % 6) / 6
+          const x = DESKTOP.width * (Math.floor(step / 6) % 2 ? 1 - along : along)
+          Object.assign(scene.pointer, { flickX: x - scene.pointer.x, over: true, x, y: 55 })
+          stepScene(scene, 1 / 60)
+          spins.push(...solids(scene).map((solid) => Math.abs(solid.tumbleY)))
+        }
+        scene.pointer.over = false
+      })
+      expect(Math.max(...spins)).toBeGreaterThan(3)
+      for (const distance of distances) expect(distance).toBeLessThan(50)
+    })
+
+    it('does not send them off the page with a few clicks', () => {
+      const before: number[] = []
+      const distances = strayed((scene) => {
+        before.push(...solids(scene).map((solid) => solid.direction))
+        for (let i = 0; i < 10; i++) {
+          strike(scene, 720, 55)
+          run(scene, 0.1)
+        }
+      })
+      expect(before).toHaveLength(5)
+      for (const distance of distances) expect(distance).toBeLessThan(75)
+    })
+
+    it('makes them linger nearby', () => {
+      const scene = createScene(DESKTOP)
+      const [light] = solidLights(scene)
+      Object.assign(light, { x: 700, y: 55 })
+      Object.assign(scene.pointer, { over: true, x: 700, y: 55 })
+      run(scene, 4)
+      expect(Math.abs(light.x - 700)).toBeLessThan(90)
+    })
   })
 
   it('turns a solid around at the end of the path instead of running off it', () => {
